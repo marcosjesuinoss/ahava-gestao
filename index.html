@@ -443,8 +443,9 @@
   <h3 style="margin:16px 0 8px">Peças</h3>
   <div id="oItems"></div>
   <button class="secondary sm" type="button" onclick="addItemRow();updateOrderTotals()">+ Adicionar peça</button>
-  <div class="formgrid" style="margin-top:12px">
-    <div class="field"><label>Desconto (R$)</label><input id="oDiscount" type="text" inputmode="decimal" autocomplete="off" value="0" oninput="updateOrderTotals()"></div>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:12px">
+    <div class="field"><label>Desconto (%)</label><input id="oDiscPct" type="text" inputmode="decimal" data-pct autocomplete="off" placeholder="0" oninput="discMode='pct';updateOrderTotals()"></div>
+    <div class="field"><label>Desconto (R$)</label><input id="oDiscount" type="text" inputmode="decimal" autocomplete="off" value="0" oninput="discMode='val';updateOrderTotals()"></div>
   </div>
   <details style="margin-top:4px"><summary style="text-align:left">Custos da venda (taxas, embalagem, frete…)</summary>
     <div class="formgrid" style="margin-top:10px">
@@ -893,7 +894,21 @@ function onMethodChange(){
   if(!$('oInstN').disabled&&$('oInstN').value==='1')$('oPaidFirst').checked=true;
   updateOrderTotals();
 }
+/* Desconto em % ou em R$: o campo que a pessoa digitou por último manda e o outro é calculado.
+   Em %, o valor acompanha o subtotal quando as peças mudam. */
+let discMode='val';
+const fmtPctIn=n=>n?String(Math.round(n*100)/100).replace('.',','):'';
+function syncDiscount(){
+  const sub=orderSubtotal({items:readItems()});
+  if(discMode==='pct'){
+    const v=numOk($('oDiscPct').value)?round2(sub*toNum($('oDiscPct').value)/100):0;
+    if(document.activeElement!==$('oDiscount'))$('oDiscount').value=fmtIn(v);
+  }else if(document.activeElement!==$('oDiscPct')){
+    const v=round2($('oDiscount').value);$('oDiscPct').value=sub>0&&v>0?fmtPctIn(v/sub*100):'';
+  }
+}
 function updateOrderTotals(){
+  syncDiscount();
   const f=readOrderForm(),tmp={...f},tot=orderTotal(tmp),n=Number($('oInstN').value)||1;
   $('oDueLbl').textContent=n>1?'Vencimento da 1ª parcela':'Vencimento';
   $('oPaidFirstLbl').textContent=n>1?'1ª parcela (entrada) já recebida':'Pagamento já recebido';
@@ -912,6 +927,7 @@ function openOrder(id){
   $('oChannel').innerHTML=opts(CHANNELS,o?.channel||CHANNELS[0]);
   $('oItems').innerHTML='';(o?o.items:[null]).forEach(addItemRow);
   ['Discount','Fees','Pack','Ship','Other'].forEach(k=>$('o'+k).value=fmtIn(o?.[k.toLowerCase()]||0));
+  discMode=o?.discountPct?'pct':'val';$('oDiscPct').value=fmtPctIn(o?.discountPct||0);
   const methods=o&&!METHODS.includes(o.payMethod)?[...METHODS,o.payMethod]:METHODS;
   $('oMethod').innerHTML=opts(methods,o?.payMethod||'PIX');
   $('oInstN').innerHTML=Array.from({length:12},(_,i)=>`<option value="${i+1}">${i+1}x</option>`).join('');
@@ -955,6 +971,9 @@ function saveOrder(){
   let newCust=null,customerId=$('oCustomer').value;
   if(!$('oNewCustBox').hidden&&$('oNewName').value.trim()){newCust={id:uid(),name:$('oNewName').value.trim(),phone:$('oNewPhone').value.trim(),insta:'',city:'',notes:'',createdAt:today()};customerId=newCust.id}
   const o={...(old||{}),...f,id:old?.id||uid(),number:old?.number||db.seq+1,customerId,date:$('oDate').value||today(),status:$('oStatus').value,channel:$('oChannel').value,payMethod:$('oMethod').value,notes:$('oNotes').value.trim(),createdAt:old?.createdAt||today()};
+  // guarda a % só quando o desconto foi digitado em %, para reabrir o pedido do mesmo jeito
+  const pct=toNum($('oDiscPct').value);
+  if(discMode==='pct'&&f.discount>0&&pct>0)o.discountPct=pct;else delete o.discountPct;
   const tot=orderTotal(o);
   if(old&&old.installments.some(i=>i.paidAt)){const r=rebalance({...old,payMethod:o.payMethod},tot);if(!r)return;o.installments=r}
   else o.installments=genInstallments(tot,Number($('oInstN').value)||1,$('oFirstDue').value||o.date,o.payMethod,$('oPaidFirst').checked,o.date);
@@ -996,7 +1015,7 @@ function viewOrder(id){
   ${nextStatus(o)?`<button style="width:100%;margin-top:10px" onclick="advanceOrder('${o.id}')">Avançar para “${ST[nextStatus(o)].l}” →</button>`:''}
   <h3 style="margin:16px 0 4px">Peças</h3>
   ${o.items.map(i=>`<div class="line" style="align-items:center"><span class="pcell">${thumb(i.productId,'sm',true)}<span>${i.qty}× ${esc(i.name)}</span></span><span>${money(i.qty*i.price)}</span></div>`).join('')}
-  ${o.discount?`<div class="line"><span>Desconto</span><span>- ${money(o.discount)}</span></div>`:''}
+  ${o.discount?`<div class="line"><span>Desconto${o.discountPct?` (${fmtPctIn(o.discountPct)}%)`:''}</span><span>- ${money(o.discount)}</span></div>`:''}
   <div class="line total"><b>Total</b><b>${money(orderTotal(o))}</b></div>
   <div class="line"><span class="muted">Custos (peças + venda)</span><span class="muted">${money(orderCogs(o)+orderExtra(o))}</span></div>
   <div class="line"><span class="muted">Lucro estimado</span><span class="muted">${money(orderProfit(o))}</span></div>
@@ -1605,7 +1624,7 @@ function setAccent(v){
 setAccent(document.documentElement.dataset.accent||'');
 
 /* ---------- atualização do app ---------- */
-const APP_VERSION='2026.11.05-1';
+const APP_VERSION='2026.11.28-1';
 $('appVersion').textContent=APP_VERSION;
 // Busca a versão nova no servidor, limpa o cache do app e recarrega (os dados ficam no localStorage, não são afetados)
 async function updateApp(){
