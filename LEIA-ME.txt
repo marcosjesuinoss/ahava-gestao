@@ -31,6 +31,11 @@ O QUE O APP FAZ
 - Foto de cada peça (câmera ou galeria): aparece no estoque, ao montar o
   pedido e nos detalhes do pedido. Toque na miniatura para ver grande.
 - Pedidos: botão "Avançar" leva o pedido ao próximo status.
+- Pedidos: cada peça tem um campo de detalhe (nome, cor…), que aparece no
+  pedido e no recibo.
+- Serviços (personalização, restauração…): cadastrados no estoque com a opção
+  "É um serviço". Entram no pedido e no total, mas não usam estoque.
+- Clientes: campo de endereço. Peças: campo de detalhes.
 - Gestão inteligente (Início e Gestão): alertas de cobrança, pedidos parados,
   reposição, meta, ritmo de vendas, caixa, margens, peças paradas e clientes
   para reativar.
