@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
-  <title>AHAVA • Gestão</title>
+  <title>AHAVA Semijoias</title>
   <script>try{const t=localStorage.getItem('ahava_theme');if(t)document.documentElement.dataset.theme=t;const c=localStorage.getItem('ahava_accent');if(c)document.documentElement.dataset.accent=c}catch(e){}</script>
   <style>
     /* Cores neutras (claro) + cor do tema Sálvia */
@@ -1642,7 +1642,7 @@ function setAccent(v){
 setAccent(document.documentElement.dataset.accent||'');
 
 /* ---------- atualização do app ---------- */
-const APP_VERSION='2026.11.30-1';
+const APP_VERSION='2026.12.10-1';
 $('appVersion').textContent=APP_VERSION;
 // Busca a versão nova no servidor, limpa o cache do app e recarrega (os dados ficam no localStorage, não são afetados)
 async function updateApp(){
@@ -1651,7 +1651,7 @@ async function updateApp(){
   try{
     const reg=await navigator.serviceWorker?.getRegistration();
     if(reg)await reg.update();
-    if(window.caches)await Promise.all((await caches.keys()).map(k=>caches.delete(k)));
+    if(window.caches)await Promise.all((await caches.keys()).filter(k=>k.startsWith('ahava-gestao-')).map(k=>caches.delete(k))); // só o cache deste app (outros apps no mesmo site têm o seu)
   }catch(e){}
   // guarda a tela atual para voltar nela depois de recarregar
   try{sessionStorage.setItem('ahava_upd',JSON.stringify({tab:document.querySelector('.section.active')?.id||'inicio',lastTab}))}catch(e){}
