@@ -12,7 +12,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
   <title>AHAVA Semijoias</title>
-  <script>try{const t=localStorage.getItem('ahava_theme');if(t)document.documentElement.dataset.theme=t;const c=localStorage.getItem('ahava_accent');if(c)document.documentElement.dataset.accent=c}catch(e){}</script>
+  <script>try{const t=localStorage.getItem('ahava_theme');if(t)document.documentElement.dataset.theme=t;const c=localStorage.getItem('ahava_accent');if(c)document.documentElement.dataset.accent=c;const b=localStorage.getItem('ahava_darkbg');if(b)document.documentElement.dataset.darkbg=b}catch(e){}</script>
   <style>
     /* Cores neutras (claro) + cor do tema Sálvia */
     :root{--ink:#2f3430;--muted:#8b867b;--bg:#f8f6f1;--card:#fff;--field:#fffdf9;--line:#ece7dd;--soft:#f3efe7;--gold:#a8834a;--goldsoft:#f5eddf;--sec-ink:#7a6249;
@@ -34,10 +34,10 @@
         --tab-bg:rgba(18,18,17,.94);--red:#ec8a7f;--redsoft:#33201e;--warn:#e2ad55;--warnsoft:#30281a;--info:#8bb2e2;--infosoft:#1b2430;--ok:#86c983;--oksoft:#1c2a1c;--shadow:none;--shadow-btn:none;
         --brand:#5d7a5b;--brand-grad:linear-gradient(135deg,#71906d,#4c654b);--accent:#b6cfb0;--soft2:#1e251d;--bg-grad:linear-gradient(180deg,#151615 0,#0d0d0c 360px);
         --head-grad:radial-gradient(circle at 90% -40%,rgba(255,255,255,.08),transparent 55%),linear-gradient(125deg,#1a1c1a 0%,#232622 55%,#2e2a22 100%)}
-      :root:not([data-accent]):not([data-theme="light"]){--bg:#06130e;--card:#0c1d16;--field:#10251c;--line:#1c3529;--soft:#132a20;--muted:#9eaaa2;--ink:#eef0ea;
-        --gold:#dbb66c;--goldsoft:#272412;--sec-ink:#e8c983;--tab-bg:rgba(7,20,15,.94);
-        --brand:#1a5f45;--brand-grad:linear-gradient(135deg,#21714f,#0f4130);--accent:#e3c27a;--soft2:#17301f;--bg-grad:linear-gradient(180deg,#0a2018 0,#06130e 360px);
-        --head-grad:radial-gradient(circle at 85% -30%,rgba(232,196,120,.22),transparent 55%),linear-gradient(125deg,#04190f 0%,#0a2e21 55%,#103f2e 100%)}
+      :root:not([data-accent]):not([data-theme="light"]){--bg:#0c0c0b;--card:#171716;--field:#1e1e1c;--line:#2b2924;--soft:#211f1b;--muted:#a39e94;--ink:#f0eee8;
+        --gold:#dbb66c;--goldsoft:#2a2416;--sec-ink:#e8c983;--tab-bg:rgba(14,14,13,.95);
+        --brand:#1a5f45;--brand-grad:linear-gradient(135deg,#1f6b4e,#0d3a2a);--accent:#e3c27a;--soft2:#26211a;--bg-grad:linear-gradient(180deg,#121211 0,#0c0c0b 360px);
+        --head-grad:radial-gradient(circle at 85% -30%,rgba(232,196,120,.22),transparent 55%),linear-gradient(125deg,#04190f 0%,#0a2e21 60%,#0f3a2b 100%)}
       :root[data-accent="rose"]:not([data-theme="light"]){--brand:#9a5f57;--brand-grad:linear-gradient(135deg,#b67f76,#8a5148);--accent:#e6b4ab;--soft2:#2a1f1d;--bg-grad:linear-gradient(180deg,#171413 0,#0d0d0c 360px);
         --head-grad:radial-gradient(circle at 90% -40%,rgba(255,255,255,.08),transparent 55%),linear-gradient(125deg,#1d1918 0%,#28201e 55%,#2e2a22 100%)}
     }
@@ -45,10 +45,10 @@
       --tab-bg:rgba(18,18,17,.94);--red:#ec8a7f;--redsoft:#33201e;--warn:#e2ad55;--warnsoft:#30281a;--info:#8bb2e2;--infosoft:#1b2430;--ok:#86c983;--oksoft:#1c2a1c;--shadow:none;--shadow-btn:none;
       --brand:#5d7a5b;--brand-grad:linear-gradient(135deg,#71906d,#4c654b);--accent:#b6cfb0;--soft2:#1e251d;--bg-grad:linear-gradient(180deg,#151615 0,#0d0d0c 360px);
       --head-grad:radial-gradient(circle at 90% -40%,rgba(255,255,255,.08),transparent 55%),linear-gradient(125deg,#1a1c1a 0%,#232622 55%,#2e2a22 100%)}
-    :root[data-theme="dark"]:not([data-accent]){--bg:#06130e;--card:#0c1d16;--field:#10251c;--line:#1c3529;--soft:#132a20;--muted:#9eaaa2;--ink:#eef0ea;
-      --gold:#dbb66c;--goldsoft:#272412;--sec-ink:#e8c983;--tab-bg:rgba(7,20,15,.94);
-      --brand:#1a5f45;--brand-grad:linear-gradient(135deg,#21714f,#0f4130);--accent:#e3c27a;--soft2:#17301f;--bg-grad:linear-gradient(180deg,#0a2018 0,#06130e 360px);
-      --head-grad:radial-gradient(circle at 85% -30%,rgba(232,196,120,.22),transparent 55%),linear-gradient(125deg,#04190f 0%,#0a2e21 55%,#103f2e 100%)}
+    :root[data-theme="dark"]:not([data-accent]){--bg:#0c0c0b;--card:#171716;--field:#1e1e1c;--line:#2b2924;--soft:#211f1b;--muted:#a39e94;--ink:#f0eee8;
+      --gold:#dbb66c;--goldsoft:#2a2416;--sec-ink:#e8c983;--tab-bg:rgba(14,14,13,.95);
+      --brand:#1a5f45;--brand-grad:linear-gradient(135deg,#1f6b4e,#0d3a2a);--accent:#e3c27a;--soft2:#26211a;--bg-grad:linear-gradient(180deg,#121211 0,#0c0c0b 360px);
+      --head-grad:radial-gradient(circle at 85% -30%,rgba(232,196,120,.22),transparent 55%),linear-gradient(125deg,#04190f 0%,#0a2e21 60%,#0f3a2b 100%)}
     :root[data-theme="dark"][data-accent="rose"]{--brand:#9a5f57;--brand-grad:linear-gradient(135deg,#b67f76,#8a5148);--accent:#e6b4ab;--soft2:#2a1f1d;--bg-grad:linear-gradient(180deg,#171413 0,#0d0d0c 360px);
       --head-grad:radial-gradient(circle at 90% -40%,rgba(255,255,255,.08),transparent 55%),linear-gradient(125deg,#1d1918 0%,#28201e 55%,#2e2a22 100%)}
     /* Mais cores do tema (claro), todas terminando no champanhe do topo */
@@ -66,11 +66,16 @@
       :root[data-accent="petroleo"]:not([data-theme="light"]){--brand:#3f6f78;--brand-grad:linear-gradient(135deg,#5a8890,#355d65);--accent:#a9d0d5;--soft2:#182425;--bg-grad:linear-gradient(180deg,#111718 0,#0d0d0c 360px);--head-grad:radial-gradient(circle at 90% -40%,rgba(255,255,255,.08),transparent 55%),linear-gradient(125deg,#161c1d 0%,#1d2829 55%,#2e2a22 100%)}
       :root[data-accent="dourado"]:not([data-theme="light"]){--brand:#9a7641;--brand-grad:linear-gradient(135deg,#b8955f,#86663a);--accent:#e6c993;--soft2:#2a2419;--bg-grad:linear-gradient(180deg,#17150f 0,#0d0d0c 360px);--head-grad:radial-gradient(circle at 90% -40%,rgba(255,255,255,.08),transparent 55%),linear-gradient(125deg,#1d1a15 0%,#29231a 55%,#33291c 100%)}
       :root[data-accent="grafite"]:not([data-theme="light"]){--brand:#5c6066;--brand-grad:linear-gradient(135deg,#7c8087,#4f5257);--accent:#d5d7da;--soft2:#232425;--bg-grad:linear-gradient(180deg,#141414 0,#0d0d0c 360px);--head-grad:radial-gradient(circle at 90% -40%,rgba(255,255,255,.08),transparent 55%),linear-gradient(125deg,#1a1a1b 0%,#242526 55%,#2e2a22 100%)}
+      /* Fundo grafite no escuro (opção em Configurações) */
+      :root[data-darkbg="grafite"]:not([data-theme="light"]){--bg:#1b1c1e;--card:#25272a;--field:#2c2e32;--line:#35373b;--soft:#2e3034;--muted:#a6a8ab;--tab-bg:rgba(27,28,30,.95);--bg-grad:linear-gradient(180deg,#222326 0,#1b1c1e 360px)}
+      :root[data-darkbg="grafite"]:not([data-accent]):not([data-theme="light"]){--goldsoft:#33302a;--soft2:#34312a}
     }
     :root[data-theme="dark"][data-accent="lavanda"]{--brand:#74629a;--brand-grad:linear-gradient(135deg,#8c7aae,#5f4f83);--accent:#cdc1e4;--soft2:#221f2c;--bg-grad:linear-gradient(180deg,#16141b 0,#0d0d0c 360px);--head-grad:radial-gradient(circle at 90% -40%,rgba(255,255,255,.08),transparent 55%),linear-gradient(125deg,#1c1a21 0%,#262230 55%,#2e2a22 100%)}
     :root[data-theme="dark"][data-accent="petroleo"]{--brand:#3f6f78;--brand-grad:linear-gradient(135deg,#5a8890,#355d65);--accent:#a9d0d5;--soft2:#182425;--bg-grad:linear-gradient(180deg,#111718 0,#0d0d0c 360px);--head-grad:radial-gradient(circle at 90% -40%,rgba(255,255,255,.08),transparent 55%),linear-gradient(125deg,#161c1d 0%,#1d2829 55%,#2e2a22 100%)}
     :root[data-theme="dark"][data-accent="dourado"]{--brand:#9a7641;--brand-grad:linear-gradient(135deg,#b8955f,#86663a);--accent:#e6c993;--soft2:#2a2419;--bg-grad:linear-gradient(180deg,#17150f 0,#0d0d0c 360px);--head-grad:radial-gradient(circle at 90% -40%,rgba(255,255,255,.08),transparent 55%),linear-gradient(125deg,#1d1a15 0%,#29231a 55%,#33291c 100%)}
     :root[data-theme="dark"][data-accent="grafite"]{--brand:#5c6066;--brand-grad:linear-gradient(135deg,#7c8087,#4f5257);--accent:#d5d7da;--soft2:#232425;--bg-grad:linear-gradient(180deg,#141414 0,#0d0d0c 360px);--head-grad:radial-gradient(circle at 90% -40%,rgba(255,255,255,.08),transparent 55%),linear-gradient(125deg,#1a1a1b 0%,#242526 55%,#2e2a22 100%)}
+    :root[data-theme="dark"][data-darkbg="grafite"]{--bg:#1b1c1e;--card:#25272a;--field:#2c2e32;--line:#35373b;--soft:#2e3034;--muted:#a6a8ab;--tab-bg:rgba(27,28,30,.95);--bg-grad:linear-gradient(180deg,#222326 0,#1b1c1e 360px)}
+    :root[data-theme="dark"][data-darkbg="grafite"]:not([data-accent]){--goldsoft:#33302a;--soft2:#34312a}
     *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
     /* sem barras de rolagem visíveis */
     *{scrollbar-width:none}*::-webkit-scrollbar{display:none}
@@ -333,6 +338,10 @@
         <button data-theme-opt="" onclick="setTheme('')">Automático</button><button data-theme-opt="light" onclick="setTheme('light')">Claro</button><button data-theme-opt="dark" onclick="setTheme('dark')">Escuro</button>
       </div>
       <p class="muted">“Automático” acompanha o modo claro/escuro do iPhone.</p>
+      <label>Fundo do modo escuro</label>
+      <div class="seg" style="margin:0 0 14px">
+        <button data-darkbg-opt="" onclick="setDarkBg('')">Preto</button><button data-darkbg-opt="grafite" onclick="setDarkBg('grafite')">Grafite</button>
+      </div>
       <label>Cor do tema</label>
       <div class="swgrid">
         <button class="swopt" data-accent-opt="" onclick="setAccent('')"><span class="swatch" style="background:radial-gradient(circle at 50% 50%,#d8ad5c 0 22%,transparent 24%),linear-gradient(135deg,#1f6b4e,#0d3a2a)"></span>Esmeralda</button>
@@ -1727,9 +1736,15 @@ function setAccent(v){
   document.querySelectorAll('[data-accent-opt]').forEach(b=>b.classList.toggle('on',b.dataset.accentOpt===(v||'')));
 }
 setAccent(document.documentElement.dataset.accent||'');
+function setDarkBg(v){
+  try{v?localStorage.setItem('ahava_darkbg',v):localStorage.removeItem('ahava_darkbg')}catch(e){}
+  if(v)document.documentElement.dataset.darkbg=v;else delete document.documentElement.dataset.darkbg;
+  document.querySelectorAll('[data-darkbg-opt]').forEach(b=>b.classList.toggle('on',b.dataset.darkbgOpt===(v||'')));
+}
+setDarkBg(document.documentElement.dataset.darkbg||'');
 
 /* ---------- atualização do app ---------- */
-const APP_VERSION='2026.12.11-2';
+const APP_VERSION='2026.12.11-3';
 $('appVersion').textContent=APP_VERSION;
 // Busca a versão nova no servidor, limpa o cache do app e recarrega (os dados ficam no localStorage, não são afetados)
 async function updateApp(){

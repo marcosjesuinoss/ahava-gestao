@@ -50,6 +50,8 @@ O QUE O APP FAZ
 - Visual padrão "Esmeralda", inspirado no logo: verde esmeralda profundo com
   dourado (marca AHAVA em dourado no topo). As outras cores de tema (Sálvia,
   Rosé, Lavanda, Azul petróleo, Champanhe, Grafite) continuam em Configurações.
+- Modo escuro: fundo preto (padrão) ou grafite, em Configurações > Aparência >
+  "Fundo do modo escuro". O topo verde e os destaques dourados se mantêm.
 
 COMO INSTALAR NO IPHONE
 1. Abra o endereço acima no Safari do iPhone.
