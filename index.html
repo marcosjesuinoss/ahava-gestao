@@ -291,7 +291,7 @@
   <!-- MAIS -->
   <section id="mais" class="section">
     <h2>Mais</h2>
-    <div class="seg"><button data-more="clientes" class="on" onclick="setMore('clientes')">Clientes</button><button data-more="financeiro" onclick="setMore('financeiro')">Despesas e DAS</button></div>
+    <div class="seg"><button data-more="clientes" class="on" onclick="setMore('clientes')">Clientes</button><button data-more="financeiro" onclick="setMore('financeiro')">Despesas</button></div>
 
     <div id="m-clientes">
       <div class="row nowrap"><input id="customerSearch" placeholder="Buscar cliente" oninput="renderCustomers()"><button onclick="openCustomer()" style="white-space:nowrap">+ Cliente</button></div>
@@ -302,16 +302,6 @@
       <div class="card" style="margin-top:0">
         <div class="row between"><h3>Despesas</h3><button onclick="openExpense()">+ Lançar despesa</button></div>
         <div class="tablewrap"><table><thead><tr><th>Data</th><th>Descrição</th><th>Valor</th><th>Situação</th><th>Ações</th></tr></thead><tbody id="expenseRows"></tbody></table></div>
-      </div>
-      <div class="card">
-        <h3>DAS (MEI)</h3>
-        <div class="formgrid" style="margin-top:12px">
-          <div class="field"><label>DAS mensal pago (R$)</label><input id="dasValue" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex.: 82,05"></div>
-          <div class="field"><label>Mês de referência</label><input id="dasMonth" type="month"></div>
-        </div>
-        <button style="margin-top:10px" onclick="saveDas()">Salvar DAS</button>
-        <div id="dasList" style="margin-top:10px"></div>
-        <div class="notice">O valor do DAS pode variar conforme a atividade e o ano. Informe o valor efetivamente emitido no PGMEI. Esta ferramenta é um controle gerencial e não substitui a apuração fiscal.</div>
       </div>
     </div>
 
@@ -570,7 +560,7 @@ const METHODS=['PIX','Dinheiro','Cartão de crédito','Cartão de débito','Outr
 // caminho normal de um pedido; "Avançar" leva ao próximo passo (Garantia e Cancelado ficam fora)
 const FLOW=['pendente','aguardando_aprovacao','aprovado','em_andamento','aguardando_pagamento','enviado','concluido'];
 const CHANNELS=['Instagram/WhatsApp','Mercado Livre','Presencial','Outro'];
-const EXP_CATS=['Compra de estoque','Embalagem','Frete','Marketing','Taxas','Outros'];
+const EXP_CATS=['Compra de estoque','Embalagem','Frete','Marketing','Taxas','Impostos','Outros'];
 const PALETTE=['#5aa95a','#4bb3c4','#d9a23a','#8f7a5e','#d0574c','#4f7cae','#8a948a'];
 const RANK=['#5aa95a','#4ba3d4','#c4a52c','#9aa0a6','#9aa0a6'];
 
@@ -617,6 +607,12 @@ function migrate(x){
   // "Crediário" deixou de ser forma de pagamento (parcelas continuam disponíveis em qualquer forma)
   d.orders.forEach(o=>{if(o.payMethod==='Crediário')o.payMethod='Outro';(o.installments||[]).forEach(i=>{if(i.method==='Crediário')i.method='Outro'})});
   if(!x.version&&x.sales)delete d.sales; // já convertidas em pedidos acima
+  // O DAS deixou de ter campo próprio: cada mês lançado vira uma despesa paga (Impostos), com o mesmo valor e data
+  Object.entries(d.das||{}).forEach(([k,v])=>{
+    const id='das-'+k;if(d.expenses.some(e=>e.id===id))return;
+    const dt=k+'-20';d.expenses.push({id,desc:'DAS de '+new Date(k+'-15T12:00:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'}),category:'Impostos',value:Number(v)||0,date:dt,paid:true,paidAt:dt});
+  });
+  d.das={};
   if(!d.seq)d.seq=d.orders.reduce((m,o)=>Math.max(m,o.number||0),0);
   return d;
 }
@@ -785,8 +781,7 @@ const statusPill=k=>`<span class="st st-${ST[k].c}"><i></i>${ST[k].l}</span>`;
 function paidCosts(){
   return [
     ...db.expenses.filter(e=>e.paid&&e.paidAt).map(e=>({date:e.paidAt,value:e.value,cat:e.category,label:e.desc})),
-    ...db.orders.filter(o=>isActive(o)&&orderExtra(o)>0).map(o=>({date:o.date,value:orderExtra(o),cat:'Custos de venda',label:`Taxas, embalagem e frete do pedido ${num(o)}`,oid:o.id})),
-    ...Object.entries(db.das).map(([k,v])=>({date:k+'-20',value:Number(v)||0,cat:'DAS',label:'DAS de '+parseD(k+'-01').toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}))
+    ...db.orders.filter(o=>isActive(o)&&orderExtra(o)>0).map(o=>({date:o.date,value:orderExtra(o),cat:'Custos de venda',label:`Taxas, embalagem e frete do pedido ${num(o)}`,oid:o.id}))
   ];
 }
 function waLink(phone,msg){let d=String(phone||'').replace(/\D/g,'');if(!d)return '';if(d.length<=11)d='55'+d;return `https://wa.me/${d}?text=${encodeURIComponent(msg)}`}
@@ -1285,7 +1280,7 @@ function explain(key){
     stockQty:()=>({title:'Peças em estoque',formula:'Soma das quantidades de todas as peças cadastradas.',total:sum(stock,'qty'),totalText:`${sum(stock,'qty')} peças`,rows:stock.map(p=>pRow(p,p.category,p.qty,`${p.qty} un.`)).sort((x,y)=>y.v-x.v)}),
     g_sold:()=>({title:'Vendido',sub:per,formula:'Soma do valor total dos pedidos feitos no período, recebidos ou não. Cancelados não entram.',rows:gOrders.map(oRow)}),
     g_rec:()=>({title:'Recebido',sub:per,formula:'Tudo que entrou de fato no período (pela data do recebimento).',rows:gRec.map(iRow)}),
-    g_cost:()=>({title:'Custos pagos',sub:per,formula:'Despesas pagas (incluindo compras de estoque lançadas), taxas/embalagem/frete dos pedidos e DAS, no período.',rows:gCost.map(cRow)}),
+    g_cost:()=>({title:'Custos pagos',sub:per,formula:'Despesas pagas (incluindo compras de estoque lançadas), taxas/embalagem/frete dos pedidos, no período.',rows:gCost.map(cRow)}),
     g_res:()=>{const r=sum(gRec,'value'),c=sum(gCost,'value');return {title:'Resultado',sub:per,formula:'Recebido − custos pagos no período. Positivo: sobrou dinheiro. Negativo: saiu mais do que entrou.',total:r-c,rows:[{l:'Recebido',sub:`${gRec.length} recebimento(s)`,v:r,go:"explain('g_rec')"},{l:'Custos pagos',sub:`${gCost.length} lançamento(s)`,v:-c,go:"explain('g_cost')"}]}},
     g_orders:()=>({title:'Pedidos',sub:per,formula:'Quantidade de pedidos feitos no período (cancelados não entram).',total:gOrders.length,totalText:`${gOrders.length} pedido${gOrders.length===1?'':'s'}`,rows:gOrders.map(oRow)}),
     g_ticket:()=>{const s=sum(gOrders,orderTotal);return {title:'Ticket médio',sub:per,formula:`Valor vendido ÷ número de pedidos = ${money(s)} ÷ ${gOrders.length}.`,total:gOrders.length?s/gOrders.length:0,rows:gOrders.map(oRow)}}
@@ -1466,14 +1461,10 @@ function deleteCustomer(){
   if(confirm('Excluir esta cliente?')){db.customers=db.customers.filter(c=>c.id!==id);closeModal('customerModal');persist()}
 }
 
-/* ---------- despesas e DAS ---------- */
+/* ---------- despesas ---------- */
 function renderFinance(){
   const t=today();
   $('expenseRows').innerHTML=db.expenses.length?db.expenses.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(e=>`<tr><td>${fmtD(e.date)}</td><td>${esc(e.desc)}<br><span class="muted">${esc(e.category)}</span></td><td>${money(e.value)}</td><td>${e.paid?'<span class="pill ok">Paga</span>':e.date<t?'<span class="pill bad">Vencida</span>':'<span class="pill warn">A pagar</span>'}</td><td><div class="actions">${e.paid?'':`<button onclick="payExpense('${e.id}')">Pagar</button>`}<button class="danger" onclick="removeExpense('${e.id}')">Excluir</button></div></td></tr>`).join(''):'<tr><td colspan="5" class="empty">Nenhuma despesa lançada.</td></tr>';
-  if(!$('dasMonth').value)$('dasMonth').value=t.slice(0,7);
-  if(document.activeElement!==$('dasValue'))$('dasValue').value=fmtIn(db.das[$('dasMonth').value]??'');
-  const das=Object.entries(db.das).sort((a,b)=>b[0].localeCompare(a[0]));
-  $('dasList').innerHTML=das.slice(0,12).map(([k,v])=>`<div class="line"><span>${parseD(k+'-01').toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</span><span class="row nowrap" style="gap:8px">${money(v)}<button class="danger sm" onclick="removeDas('${k}')">✕</button></span></div>`).join('');
 }
 function openExpense(){$('eDesc').value='';$('eValue').value='';$('eDate').value=today();$('eCat').innerHTML=opts(EXP_CATS,'Outros');$('ePaid').checked=true;openModal('expenseModal')}
 function saveExpense(){
@@ -1484,8 +1475,6 @@ function saveExpense(){
 }
 function payExpense(id){const e=db.expenses.find(x=>x.id===id);if(e){e.paid=true;e.paidAt=today();persist();toast('Despesa paga')}}
 function removeExpense(id){if(confirm('Excluir esta despesa?')){db.expenses=db.expenses.filter(e=>e.id!==id);persist()}}
-function saveDas(){const m=$('dasMonth').value,v=round2($('dasValue').value);if(!m||!numOk($('dasValue').value)||v<0){alert('Informe mês e valor do DAS.');return}db.das[m]=v;persist();toast('DAS salvo')}
-function removeDas(k){if(confirm('Remover este DAS?')){delete db.das[k];persist()}}
 function renderPricing(){
   const pr=db.pricing,pct=v=>String(v||0).replace('.',',');
   if(document.activeElement?.id?.startsWith('pr'))return;
@@ -1588,7 +1577,7 @@ function renderGestao(){
   cards.push(smartBlock());
 
   const costCats={};costs.forEach(c=>costCats[c.cat]=(costCats[c.cat]||0)+c.value);
-  cards.push(gcard('Receita x Custo','','Recebido: tudo o que entrou de fato no período (parcelas e pagamentos recebidos). Custos pagos: despesas pagas, compras de estoque lançadas, custos de venda dos pedidos e DAS. Resultado = recebido − custos pagos.',
+  cards.push(gcard('Receita x Custo','','Recebido: tudo o que entrou de fato no período (parcelas e pagamentos recebidos). Custos pagos: despesas pagas, compras de estoque lançadas, custos de venda dos pedidos. Resultado = recebido − custos pagos.',
     bars([{label:'Custos pagos',vals:[{v:costSum,color:C.cost}]},{label:'Recebido',vals:[{v:recSum,color:C.rec}]}],true)
     +legend([{label:'Recebido',v:recSum,color:C.rec},{label:'Custos pagos',v:costSum,color:C.cost}])
     +`<div class="line total"><b>Resultado</b><b class="${res<0?'neg':''}">${money(res)}</b></div>`
@@ -1700,7 +1689,6 @@ function importData(e){
   r.readAsText(f);
 }
 
-$('dasMonth').addEventListener('change',()=>{$('dasValue').value=fmtIn(db.das[$('dasMonth').value]??'')});
 // ao sair de um campo de valor, mostra com 2 casas decimais (ex.: 13,38)
 document.addEventListener('focusout',e=>{const el=e.target;if(el.matches?.('input[inputmode=decimal]:not([data-pct])')&&numOk(el.value))el.value=fmtIn(toNum(el.value))});
 document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)closeModal(m.id)}));
@@ -1729,7 +1717,7 @@ function setAccent(v){
 setAccent(document.documentElement.dataset.accent||'');
 
 /* ---------- atualização do app ---------- */
-const APP_VERSION='2026.12.11-4';
+const APP_VERSION='2026.12.12-1';
 $('appVersion').textContent=APP_VERSION;
 // Busca a versão nova no servidor, limpa o cache do app e recarrega (os dados ficam no localStorage, não são afetados)
 async function updateApp(){

@@ -44,7 +44,7 @@ O QUE O APP FAZ
 - Gestão inteligente (Início e Gestão): alertas de cobrança, pedidos parados,
   reposição, meta, ritmo de vendas, caixa, margens, peças paradas e clientes
   para reativar.
-- Mais: clientes, despesas (pagas ou a pagar) e DAS.
+- Mais: clientes e despesas (pagas ou a pagar). O DAS é lançado como despesa (categoria Impostos).
 - Configurações (engrenagem no topo): atualizar app, aparência, precificação,
   meta e backup.
 - Visual padrão "Esmeralda", inspirado no logo: verde esmeralda profundo com
@@ -80,5 +80,5 @@ DADOS E PRIVACIDADE
 OBSERVAÇÕES
 - "Resultado" na Gestão = dinheiro recebido − custos pagos no período.
 - O lucro por pedido é estimado com base nos custos informados.
-- O DAS é registrado manualmente e entra como custo no dia 20 do mês de referência.
+- Os DAS lançados antes da versão 2026.12.12-1 viraram despesas pagas (Impostos), no dia 20 do mês.
 - Esta ferramenta é gerencial e não substitui obrigações fiscais/contábeis.
