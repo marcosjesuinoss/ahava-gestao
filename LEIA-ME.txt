@@ -47,6 +47,9 @@ O QUE O APP FAZ
 - Mais: clientes, despesas (pagas ou a pagar) e DAS.
 - Configurações (engrenagem no topo): atualizar app, aparência, precificação,
   meta e backup.
+- Visual padrão "Esmeralda", inspirado no logo: verde esmeralda profundo com
+  dourado (marca AHAVA em dourado no topo). As outras cores de tema (Sálvia,
+  Rosé, Lavanda, Azul petróleo, Champanhe, Grafite) continuam em Configurações.
 
 COMO INSTALAR NO IPHONE
 1. Abra o endereço acima no Safari do iPhone.

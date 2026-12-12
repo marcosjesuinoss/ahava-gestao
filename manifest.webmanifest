@@ -3,8 +3,8 @@
   "short_name": "AHAVA Semijoias",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#f5f6f1",
-  "theme_color": "#536b52",
+  "background_color": "#f8f6f1",
+  "theme_color": "#0d3a2a",
   "description": "Gestão de estoque, vendas, faturamento e lucro.",
   "icons": [
     {

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#62795f" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#2c3829" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#0d3a2a" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#06130e" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="description" content="Gestão de estoque, pedidos, clientes, recebimentos e resultado da AHAVA Semijoias.">
@@ -20,6 +20,11 @@
       --c-rec:#6aae68;--c-cost:#cd6f60;--c-due:#d8a648;--c-late:#d36457;--shadow:0 6px 22px rgba(90,74,40,.07);
       --brand:#5a7458;--brand-grad:linear-gradient(135deg,#86a082 0%,#5a7458 100%);--accent:#4d654c;--soft2:#e9efe5;--bg-grad:linear-gradient(180deg,#eef2ea 0,#f8f6f1 360px);
       --head-grad:radial-gradient(circle at 90% -40%,rgba(255,255,255,.4),transparent 55%),linear-gradient(125deg,#5b7459 0%,#829a7e 50%,#b8a17a 100%);--shadow-btn:0 6px 16px rgba(90,116,88,.28)}
+    /* Esmeralda (padrão, igual ao logo): verde esmeralda profundo com dourado. Vale quando nenhuma cor foi escolhida. */
+    :root:not([data-accent]){--brand:#14513a;--brand-grad:linear-gradient(135deg,#1f6b4e 0%,#0d3a2a 100%);--accent:#0f4a35;--soft2:#e2ede6;
+      --gold:#a9822f;--goldsoft:#f5edd8;--sec-ink:#77591d;--bg-grad:linear-gradient(180deg,#ecf0ea 0,#f8f6f1 360px);--shadow-btn:0 6px 16px rgba(13,58,42,.3);
+      --head-grad:radial-gradient(circle at 85% -30%,rgba(232,196,120,.28),transparent 55%),linear-gradient(125deg,#06261b 0%,#0d3a2a 55%,#14503a 100%);
+      --head-line:rgba(214,176,98,.55);--head-ink:#efdfb8;--head-sub:#dcbf82;--logo:transparent;--logo-grad:linear-gradient(180deg,#f7e2a6 0%,#d8ad5c 55%,#a87a2c 100%);--hero-dot:#e8c77d}
     /* Cor do tema Rosé (claro) */
     :root[data-accent="rose"]{--brand:#9c5f56;--brand-grad:linear-gradient(135deg,#c8948a 0%,#9a5e55 100%);--accent:#8c544b;--soft2:#f6e9e5;--bg-grad:linear-gradient(180deg,#f6ebe7 0,#f8f6f1 360px);
       --head-grad:radial-gradient(circle at 90% -40%,rgba(255,255,255,.4),transparent 55%),linear-gradient(125deg,#9a5e55 0%,#c3918a 50%,#d2b48c 100%);--shadow-btn:0 6px 16px rgba(154,94,85,.28)}
@@ -29,6 +34,10 @@
         --tab-bg:rgba(18,18,17,.94);--red:#ec8a7f;--redsoft:#33201e;--warn:#e2ad55;--warnsoft:#30281a;--info:#8bb2e2;--infosoft:#1b2430;--ok:#86c983;--oksoft:#1c2a1c;--shadow:none;--shadow-btn:none;
         --brand:#5d7a5b;--brand-grad:linear-gradient(135deg,#71906d,#4c654b);--accent:#b6cfb0;--soft2:#1e251d;--bg-grad:linear-gradient(180deg,#151615 0,#0d0d0c 360px);
         --head-grad:radial-gradient(circle at 90% -40%,rgba(255,255,255,.08),transparent 55%),linear-gradient(125deg,#1a1c1a 0%,#232622 55%,#2e2a22 100%)}
+      :root:not([data-accent]):not([data-theme="light"]){--bg:#06130e;--card:#0c1d16;--field:#10251c;--line:#1c3529;--soft:#132a20;--muted:#9eaaa2;--ink:#eef0ea;
+        --gold:#dbb66c;--goldsoft:#272412;--sec-ink:#e8c983;--tab-bg:rgba(7,20,15,.94);
+        --brand:#1a5f45;--brand-grad:linear-gradient(135deg,#21714f,#0f4130);--accent:#e3c27a;--soft2:#17301f;--bg-grad:linear-gradient(180deg,#0a2018 0,#06130e 360px);
+        --head-grad:radial-gradient(circle at 85% -30%,rgba(232,196,120,.22),transparent 55%),linear-gradient(125deg,#04190f 0%,#0a2e21 55%,#103f2e 100%)}
       :root[data-accent="rose"]:not([data-theme="light"]){--brand:#9a5f57;--brand-grad:linear-gradient(135deg,#b67f76,#8a5148);--accent:#e6b4ab;--soft2:#2a1f1d;--bg-grad:linear-gradient(180deg,#171413 0,#0d0d0c 360px);
         --head-grad:radial-gradient(circle at 90% -40%,rgba(255,255,255,.08),transparent 55%),linear-gradient(125deg,#1d1918 0%,#28201e 55%,#2e2a22 100%)}
     }
@@ -36,6 +45,10 @@
       --tab-bg:rgba(18,18,17,.94);--red:#ec8a7f;--redsoft:#33201e;--warn:#e2ad55;--warnsoft:#30281a;--info:#8bb2e2;--infosoft:#1b2430;--ok:#86c983;--oksoft:#1c2a1c;--shadow:none;--shadow-btn:none;
       --brand:#5d7a5b;--brand-grad:linear-gradient(135deg,#71906d,#4c654b);--accent:#b6cfb0;--soft2:#1e251d;--bg-grad:linear-gradient(180deg,#151615 0,#0d0d0c 360px);
       --head-grad:radial-gradient(circle at 90% -40%,rgba(255,255,255,.08),transparent 55%),linear-gradient(125deg,#1a1c1a 0%,#232622 55%,#2e2a22 100%)}
+    :root[data-theme="dark"]:not([data-accent]){--bg:#06130e;--card:#0c1d16;--field:#10251c;--line:#1c3529;--soft:#132a20;--muted:#9eaaa2;--ink:#eef0ea;
+      --gold:#dbb66c;--goldsoft:#272412;--sec-ink:#e8c983;--tab-bg:rgba(7,20,15,.94);
+      --brand:#1a5f45;--brand-grad:linear-gradient(135deg,#21714f,#0f4130);--accent:#e3c27a;--soft2:#17301f;--bg-grad:linear-gradient(180deg,#0a2018 0,#06130e 360px);
+      --head-grad:radial-gradient(circle at 85% -30%,rgba(232,196,120,.22),transparent 55%),linear-gradient(125deg,#04190f 0%,#0a2e21 55%,#103f2e 100%)}
     :root[data-theme="dark"][data-accent="rose"]{--brand:#9a5f57;--brand-grad:linear-gradient(135deg,#b67f76,#8a5148);--accent:#e6b4ab;--soft2:#2a1f1d;--bg-grad:linear-gradient(180deg,#171413 0,#0d0d0c 360px);
       --head-grad:radial-gradient(circle at 90% -40%,rgba(255,255,255,.08),transparent 55%),linear-gradient(125deg,#1d1918 0%,#28201e 55%,#2e2a22 100%)}
     /* Mais cores do tema (claro), todas terminando no champanhe do topo */
@@ -67,12 +80,12 @@
        for menor que a tela, e nada fixo é desenhado abaixo disso. Uma página com a altura da tela libera a área inteira. */
     @media (display-mode: standalone){html{height:auto;min-height:min(100lvh,calc(100% + env(safe-area-inset-top)))}}
     body{margin:0;position:fixed;inset:0;overscroll-behavior:none;display:flex;flex-direction:column;background:var(--bg-grad);background-color:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-    header{flex:none;background:var(--head-grad);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 20px 18px;border-radius:0 0 26px 26px;box-shadow:0 8px 24px rgba(60,70,50,.16);z-index:5}
+    header{flex:none;background:var(--head-grad);color:var(--head-ink,#fff);border-bottom:1px solid var(--head-line,transparent);padding:calc(14px + env(safe-area-inset-top)) 20px 18px;border-radius:0 0 26px 26px;box-shadow:0 8px 24px rgba(60,70,50,.16);z-index:5}
     .head{max-width:900px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px}
-    .brand{font-family:"Didot","Bodoni 72",Georgia,serif;font-size:27px;letter-spacing:6px;line-height:1.1}
-    .sub{font-size:10px;letter-spacing:2.6px;opacity:.92;text-transform:uppercase;margin-top:3px}
+    .brand{font-family:"Didot","Bodoni 72",Georgia,serif;font-size:27px;letter-spacing:6px;line-height:1.1;color:var(--logo,inherit);background-image:var(--logo-grad,none);-webkit-background-clip:text;background-clip:text;text-shadow:none}
+    .sub{font-size:10px;letter-spacing:2.6px;opacity:.92;color:var(--head-sub,inherit);text-transform:uppercase;margin-top:3px}
     .hdate{font-size:12px;opacity:.95;text-align:right;line-height:1.3}
-    .hbtn{width:40px;height:40px;padding:0;border-radius:50%;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.4);color:#fff;flex:none;box-shadow:none;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+    .hbtn{width:40px;height:40px;padding:0;border-radius:50%;background:rgba(255,255,255,.12);border:1px solid var(--head-line,rgba(255,255,255,.4));color:inherit;flex:none;box-shadow:none;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
     .hbtn svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
     .updbar{flex:none;margin:10px 16px 0;border-radius:14px;background:var(--goldsoft);color:var(--sec-ink);border:1px solid var(--line);padding:8px 12px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:14px;font-weight:600}.updbar[hidden]{display:none}
     main{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:20px max(16px,calc((100% - 900px)/2)) 28px}
@@ -86,7 +99,7 @@
     .kpi small{color:var(--muted);display:flex;align-items:center;gap:7px;font-weight:600;font-size:12px}
     .kpi small::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--k,var(--gold));flex:none}
     .kpi strong{font-size:clamp(19px,3vw,26px);display:block;margin-top:8px;color:var(--ink);font-weight:650;letter-spacing:-.3px}
-    .kpi.hero{background:var(--brand-grad);border:0;box-shadow:var(--shadow-btn)}.kpi.hero small{color:rgba(255,255,255,.88)}.kpi.hero small::before{background:#fff}.kpi.hero strong{color:#fff}
+    .kpi.hero{background:var(--brand-grad);border:0;box-shadow:var(--shadow-btn)}.kpi.hero small{color:rgba(255,255,255,.88)}.kpi.hero small::before{background:var(--hero-dot,#fff)}.kpi.hero strong{color:#fff}
     .neg{color:var(--red)!important}
     h2{font-family:"Didot","Bodoni 72",Georgia,serif;font-weight:400;font-size:27px;margin:0 0 14px;color:var(--ink);letter-spacing:.3px}
     h3{font-size:16px;margin:0;font-weight:650}
@@ -322,7 +335,8 @@
       <p class="muted">“Automático” acompanha o modo claro/escuro do iPhone.</p>
       <label>Cor do tema</label>
       <div class="swgrid">
-        <button class="swopt" data-accent-opt="" onclick="setAccent('')"><span class="swatch" style="background:linear-gradient(135deg,#86a082,#5a7458)"></span>Sálvia</button>
+        <button class="swopt" data-accent-opt="" onclick="setAccent('')"><span class="swatch" style="background:radial-gradient(circle at 50% 50%,#d8ad5c 0 22%,transparent 24%),linear-gradient(135deg,#1f6b4e,#0d3a2a)"></span>Esmeralda</button>
+        <button class="swopt" data-accent-opt="salvia" onclick="setAccent('salvia')"><span class="swatch" style="background:linear-gradient(135deg,#86a082,#5a7458)"></span>Sálvia</button>
         <button class="swopt" data-accent-opt="rose" onclick="setAccent('rose')"><span class="swatch" style="background:linear-gradient(135deg,#c8948a,#9a5e55)"></span>Rosé</button>
         <button class="swopt" data-accent-opt="lavanda" onclick="setAccent('lavanda')"><span class="swatch" style="background:linear-gradient(135deg,#a897c4,#74629a)"></span>Lavanda</button>
         <button class="swopt" data-accent-opt="petroleo" onclick="setAccent('petroleo')"><span class="swatch" style="background:linear-gradient(135deg,#6f9ea6,#3d6b74)"></span>Azul petróleo</button>
@@ -1715,7 +1729,7 @@ function setAccent(v){
 setAccent(document.documentElement.dataset.accent||'');
 
 /* ---------- atualização do app ---------- */
-const APP_VERSION='2026.12.11-1';
+const APP_VERSION='2026.12.11-2';
 $('appVersion').textContent=APP_VERSION;
 // Busca a versão nova no servidor, limpa o cache do app e recarrega (os dados ficam no localStorage, não são afetados)
 async function updateApp(){
