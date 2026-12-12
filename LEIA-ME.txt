@@ -71,7 +71,15 @@ DADOS E PRIVACIDADE
 - Os dados são gravados localmente no navegador/aparelho (localStorage).
 - As fotos das peças ficam à parte (IndexedDB, banco "ahava_fotos"), reduzidas
   para uns 50 KB cada. O backup leva as fotos junto; ao restaurar, elas voltam.
-- Não há conta, sincronização na nuvem ou envio dos dados para servidor.
+- Nuvem (opcional, Configurações > Nuvem): cada pessoa cria a própria conta
+  (e-mail e senha, com confirmação por e-mail). Os dados continuam salvos
+  primeiro no aparelho e são enviados à nuvem alguns segundos depois de cada
+  alteração, com as fotos. Se a nuvem foi alterada em outro aparelho, o app
+  pergunta qual versão vale e guarda a outra ("Desfazer" / histórico).
+  Supabase, projeto "ahava-semijoias" (São Paulo, plano grátis): tabelas
+  dados, fotos e historico (1 cópia por dia, 30 dias), cada conta só vê os
+  próprios dados. Projeto grátis pausa após 7 dias sem uso: reative no painel.
+- Sem entrar na nuvem, nada sai do aparelho.
 - Use Configurações > Baixar backup com frequência.
 - Para trocar de aparelho, restaure o arquivo JSON de backup.
 - Backups da versão anterior (só "vendas") são convertidos automaticamente:

@@ -360,6 +360,10 @@
       <div class="field" style="margin-top:12px"><label>Meta de vendas mensal (R$)</label><input id="goalValue" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex.: 3000"></div>
       <button style="margin-top:10px" onclick="saveGoal()">Salvar meta</button>
     </div>
+    <div class="card" id="cloudCard">
+      <h3>☁️ Nuvem</h3>
+      <div id="cloudBox"></div>
+    </div>
     <div class="card">
       <h3>Backup dos dados</h3>
       <p class="muted">As informações ficam salvas neste aparelho. Faça backup regularmente para não perder seus registros.</p>
@@ -434,6 +438,16 @@
 </div></div>
 
 <!-- Foto da peça em tamanho grande -->
+<div class="modal" id="cloudModal"><div class="modalbox">
+  <button class="close" onclick="closeModal('cloudModal')">Fechar</button><h2>Dados diferentes</h2>
+  <p class="muted" id="cloudCmpTxt"></p>
+  <div class="optrow"><div><b>Neste aparelho</b><div class="muted" id="cloudCmpLocal"></div></div></div>
+  <div class="optrow"><div><b>Na nuvem</b><div class="muted" id="cloudCmpCloud"></div></div></div>
+  <button style="margin-top:14px" onclick="cloudChoose('local')">Manter os deste aparelho</button>
+  <button class="secondary" style="margin-top:10px" onclick="cloudChoose('cloud')">Trazer os da nuvem</button>
+  <p class="muted" style="font-size:12px;margin-top:12px">Nada se perde: a versão que sair fica guardada como cópia (neste aparelho ou no histórico da nuvem).</p>
+</div></div>
+
 <div class="modal" id="photoModal"><div class="modalbox">
   <button class="close" onclick="closeModal('photoModal')">Fechar</button><h2 id="photoTitle"></h2>
   <img class="photoview" id="photoBig" alt="">
@@ -636,6 +650,7 @@ snapshotReal();
 let db=loadDb();
 function persist(){
   try{localStorage.setItem(storeKey(),JSON.stringify(db))}catch(e){alert('Não foi possível salvar neste aparelho. Baixe um backup agora.')}
+  if(!demo&&typeof cloudDirty==='function')cloudDirty();
   renderAll();
   if($('orderView').classList.contains('open'))viewOrder(viewingOrder);
 }
@@ -673,6 +688,7 @@ async function loadPhotos(){
 async function setPhoto(id,data){
   await photoTx(s=>data?s.put(data,photoKey(id)):s.delete(photoKey(id)));
   if(data)photos[id]=data;else delete photos[id];
+  if(!demo&&typeof cloudDirty==='function')cloudDirty();
 }
 // reduz a foto (máx. 640px, JPEG) antes de guardar: uma foto de 3 MB vira uns 50 KB
 function shrinkImage(file){
@@ -1604,6 +1620,7 @@ function restoreSnap(date){
   try{db=migrate(JSON.parse(s.data));persist();toast('Cópia restaurada')}catch(e){alert('Não foi possível ler essa cópia.')}
 }
 function renderSafety(){
+  if(typeof renderCloud==='function'&&!document.activeElement?.closest?.('#cloudBox'))renderCloud();
   const snaps=getSnaps().slice().reverse();
   $('snapList').innerHTML=snaps.length?snaps.map(s=>{let n='';try{const d=JSON.parse(s.data);n=`${(d.orders||d.sales||[]).length} pedidos · ${(d.products||[]).length} peças`}catch(e){}return `<div class="optrow"><div><b>${fmtD(s.date)}</b><div class="muted">${n}</div></div><button class="secondary sm" onclick="restoreSnap('${s.date}')">Restaurar</button></div>`}).join(''):'<div class="muted">Nenhuma cópia ainda — a primeira é feita na próxima vez que o app abrir com dados.</div>';
 }
@@ -1653,8 +1670,212 @@ function setAccent(v){
 }
 setAccent(document.documentElement.dataset.accent||'');
 
+/* ---------- nuvem (Supabase) ----------
+   Os dados continuam salvos primeiro NESTE aparelho; a nuvem guarda uma cópia de cada usuária.
+   - cada pessoa entra com e-mail e senha e só enxerga os próprios dados (RLS no banco)
+   - depois de cada alteração, o app envia os dados em alguns segundos (ou quando voltar a internet)
+   - o modo teste nunca vai para a nuvem
+   - se a nuvem foi alterada por outro aparelho, o app NÃO sobrescreve: pergunta o que fazer
+   - antes de trazer dados da nuvem, os dados deste aparelho são guardados ("Desfazer")
+   - no banco, a versão anterior é guardada 1 vez por dia (últimos 30 dias) */
+const CLOUD_URL='https://rcwoglqtbxusnbkzkapz.supabase.co',CLOUD_KEY='sb_publishable_cO7SPAxshS8C9ESMK3ekkQ_XrG3HiUE';
+const CLOUD_SES='ahava_cloud',CLOUD_UNDO='ahava_antes_nuvem';
+let cloud=null,cloudState='',cloudTimer=null,cloudBusy=false,cloudPending=null;
+try{cloud=JSON.parse(localStorage.getItem(CLOUD_SES)||'null')}catch(e){cloud=null}
+function cloudSave(){try{cloud?localStorage.setItem(CLOUD_SES,JSON.stringify(cloud)):localStorage.removeItem(CLOUD_SES)}catch(e){}}
+function cloudSetSession(r){
+  cloud={...(cloud||{}),at:r.access_token,rt:r.refresh_token,exp:Date.now()+((r.expires_in||3600)-60)*1000,
+    email:r.user?.email||cloud?.email||'',uid:r.user?.id||cloud?.uid||''};cloudSave();
+}
+async function cloudAuth(path,body){
+  const res=await fetch(CLOUD_URL+'/auth/v1/'+path,{method:'POST',headers:{apikey:CLOUD_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await res.json().catch(()=>({}));
+  if(!res.ok){const e=new Error(j.msg||j.error_description||j.message||('erro '+res.status));e.code=j.error_code||j.code||res.status;throw e}
+  return j;
+}
+async function cloudToken(){
+  if(!cloud?.rt)throw new Error('sem sessão');
+  if(Date.now()<cloud.exp)return cloud.at;
+  try{cloudSetSession(await cloudAuth('token?grant_type=refresh_token',{refresh_token:cloud.rt}))}
+  catch(e){if(e.code==='refresh_token_not_found'||e.code==='session_not_found'||e.code===400){cloud.rt='';cloudSave();cloudState='sair'}throw e}
+  return cloud.at;
+}
+async function cloudApi(path,opt={}){
+  const t=await cloudToken();
+  const res=await fetch(CLOUD_URL+'/rest/v1/'+path,{...opt,headers:{apikey:CLOUD_KEY,Authorization:'Bearer '+t,'Content-Type':'application/json',...(opt.headers||{})}});
+  if(!res.ok){const j=await res.json().catch(()=>({}));throw new Error(j.message||('erro '+res.status))}
+  return res.status===204?null:res.json().catch(()=>null);
+}
+const cloudOn=()=>!!(cloud&&cloud.rt&&cloud.linked);
+const cloudHasData=d=>!!(d&&((d.orders||[]).length||(d.products||[]).length||(d.customers||[]).length));
+const cloudSummary=(d,at)=>`${(d.orders||[]).length} pedidos · ${(d.products||[]).length} peças · ${(d.customers||[]).length} clientes`+(at?` · salvo em ${new Date(at).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}`:'');
+function cloudDirty(){
+  if(!cloud||demo)return;
+  cloud.dirty=true;cloudSave();
+  if(!cloudOn())return;
+  clearTimeout(cloudTimer);cloudTimer=setTimeout(()=>cloudPush(),3000);
+  cloudState='pendente';renderCloud();
+}
+async function cloudPush(){
+  if(!cloudOn()||demo||cloudBusy)return;
+  if(!navigator.onLine){cloudState='offline';renderCloud();return}
+  cloudBusy=true;cloudState='enviando';renderCloud();
+  try{
+    const cur=await cloudApi('dados?select=updated_at');
+    const remoteAt=cur&&cur[0]?.updated_at;
+    if(remoteAt&&cloud.remoteAt&&remoteAt!==cloud.remoteAt){cloudBusy=false;return cloudCompare('outro')}
+    const r=await cloudApi('dados?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=representation'},
+      body:JSON.stringify({user_id:cloud.uid,data:db,device:navigator.userAgent.slice(0,120)})});
+    cloud.remoteAt=r&&r[0]?.updated_at||remoteAt;cloud.dirty=false;cloud.last=Date.now();cloudSave();
+    await cloudPushPhotos();
+    cloudState='ok';
+  }catch(e){cloudState=navigator.onLine?'erro':'offline';cloud.err=String(e.message||e);cloudSave()}
+  cloudBusy=false;renderCloud();
+}
+async function cloudPushPhotos(){
+  const sent=cloud.fotos||{},ids=Object.keys(photos),up=ids.filter(id=>sent[id]!==photos[id].length),gone=Object.keys(sent).filter(id=>!photos[id]);
+  for(let i=0;i<up.length;i+=10){
+    const part=up.slice(i,i+10);
+    await cloudApi('fotos?on_conflict=user_id,id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
+      body:JSON.stringify(part.map(id=>({user_id:cloud.uid,id,data:photos[id],updated_at:new Date().toISOString()})))});
+    part.forEach(id=>sent[id]=photos[id].length);cloud.fotos=sent;cloudSave();
+  }
+  for(const id of gone){await cloudApi('fotos?id=eq.'+encodeURIComponent(id),{method:'DELETE'});delete sent[id];cloud.fotos=sent;cloudSave()}
+}
+// depois de entrar: decide com segurança entre os dados deste aparelho e os da nuvem
+async function cloudLink(){
+  const cur=await cloudApi('dados?select=data,updated_at');
+  const remote=cur&&cur[0];
+  if(!remote){cloud.linked=true;cloudSave();return cloudPush()}
+  if(JSON.stringify(migrate(remote.data))===JSON.stringify(db)){cloud.linked=true;cloud.remoteAt=remote.updated_at;cloud.dirty=false;cloudSave();await cloudPushPhotos().catch(()=>{});cloudState='ok';return renderCloud()}
+  if(!cloudHasData(db)){
+    if(confirm('Encontramos seus dados na nuvem:\n'+cloudSummary(remote.data,remote.updated_at)+'\n\nTrazer para este aparelho?'))return cloudApply(remote);
+    cloud.linked=true;cloud.remoteAt=remote.updated_at;cloudSave();return cloudPush();
+  }
+  cloudPending=remote;cloudCompare('primeira',remote);
+}
+async function cloudCompare(why,remote){
+  try{
+    if(!remote){const cur=await cloudApi('dados?select=data,updated_at');remote=cur&&cur[0]}
+    if(!remote)return cloudPush();
+    cloudPending=remote;cloudState='escolher';renderCloud();
+    $('cloudCmpTxt').textContent=why==='outro'?'Os dados da nuvem foram alterados em outro aparelho. Qual versão deve valer?':'Este aparelho e a sua conta na nuvem já têm dados, e eles são diferentes. Qual versão deve valer?';
+    $('cloudCmpLocal').textContent=cloudSummary(db);
+    $('cloudCmpCloud').textContent=cloudSummary(remote.data,remote.updated_at);
+    openModal('cloudModal');
+  }catch(e){cloudState='erro';renderCloud()}
+}
+async function cloudChoose(which){
+  const remote=cloudPending;if(!remote)return closeModal('cloudModal');
+  closeModal('cloudModal');
+  if(which==='cloud')return cloudApply(remote);
+  // manter os deste aparelho: a versão da nuvem fica no histórico diário do banco
+  cloud.linked=true;cloud.remoteAt=remote.updated_at;cloud.dirty=true;cloudSave();cloudPending=null;cloudPush();
+}
+async function cloudApply(remote){
+  try{
+    try{localStorage.setItem(CLOUD_UNDO,JSON.stringify({at:Date.now(),data:localStorage.getItem(KEY)||'null'}))}catch(e){}
+    snapshotReal();
+    db=migrate(remote.data);
+    cloud.linked=true;cloud.remoteAt=remote.updated_at;cloud.dirty=false;cloud.last=Date.now();cloudSave();cloudPending=null;
+    try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}
+    const fs=await cloudApi('fotos?select=id,data').catch(()=>[]);
+    const sent={};
+    for(const f of fs||[]){if(typeof f.data==='string'&&f.data.startsWith('data:image/')){await setPhoto(f.id,f.data).catch(()=>{});sent[f.id]=f.data.length}}
+    cloud.fotos={...(cloud.fotos||{}),...sent};cloud.dirty=false;cloudSave();
+    cloudState='ok';renderAll();toast('Dados da nuvem trazidos ✓');
+  }catch(e){cloudState='erro';renderCloud();alert('Não foi possível trazer os dados da nuvem. Seus dados deste aparelho não foram alterados.')}
+}
+function cloudUndo(){
+  let u=null;try{u=JSON.parse(localStorage.getItem(CLOUD_UNDO)||'null')}catch(e){}
+  if(!u||demo)return;
+  if(!confirm('Voltar aos dados que estavam neste aparelho antes de trazer da nuvem ('+new Date(u.at).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+')?\n\nEsses dados também serão enviados para a nuvem.'))return;
+  try{db=migrate(JSON.parse(u.data));persist();toast('Dados anteriores restaurados')}catch(e){alert('Não foi possível ler essa cópia.')}
+}
+async function cloudSignIn(create){
+  const email=$('cloudEmail').value.trim().toLowerCase(),pw=$('cloudPw').value;
+  if(!/^\S+@\S+\.\S+$/.test(email))return alert('Digite um e-mail válido.');
+  if(pw.length<6)return alert('A senha precisa ter pelo menos 6 caracteres.');
+  if(demo)return alert('Saia do modo teste antes de entrar na nuvem.');
+  if(!navigator.onLine)return alert('Sem internet agora. Tente de novo quando estiver conectada.');
+  cloudState='entrando';renderCloud();
+  try{
+    if(create){
+      const r=await cloudAuth('signup?redirect_to='+encodeURIComponent(location.origin+location.pathname),{email,password:pw});
+      if(!r.access_token){cloud={email,wait:true};cloudSave();cloudState='';renderCloud();return alert('Conta criada! Enviamos um e-mail de confirmação para '+email+'.\n\nAbra o e-mail, toque no link de confirmação e depois volte aqui e toque em "Entrar".')}
+      cloud={};cloudSetSession(r);
+    }else{cloud={};cloudSetSession(await cloudAuth('token?grant_type=password',{email,password:pw}))}
+    await cloudLink();
+  }catch(e){
+    cloud=cloud&&cloud.rt?cloud:null;cloudSave();cloudState='';renderCloud();
+    const m=String(e.message||'');
+    alert(/invalid login|invalid_credentials/i.test(m+e.code)?'E-mail ou senha incorretos.':/not confirmed/i.test(m+e.code)?'Confirme o seu e-mail primeiro: abra a mensagem que enviamos e toque no link.':/already registered|user_already_exists/i.test(m+e.code)?'Já existe uma conta com esse e-mail. Toque em "Entrar".':/rate limit|over_email_send_rate_limit/i.test(m+e.code)?'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.':'Não foi possível entrar agora ('+m+').');
+  }
+  renderCloud();
+}
+async function cloudForgot(){
+  const email=$('cloudEmail').value.trim().toLowerCase();
+  if(!/^\S+@\S+\.\S+$/.test(email))return alert('Digite o seu e-mail no campo acima e toque de novo em "Esqueci a senha".');
+  try{await cloudAuth('recover?redirect_to='+encodeURIComponent(location.origin+location.pathname),{email});alert('Se existir uma conta com '+email+', enviamos um link para criar uma nova senha.')}
+  catch(e){alert('Não foi possível enviar agora. Tente de novo em alguns minutos.')}
+}
+function cloudLogout(){
+  if(!confirm('Sair da conta da nuvem?\n\nSeus dados continuam neste aparelho, mas as próximas alterações não serão enviadas para a nuvem até você entrar de novo.'))return;
+  const t=cloud?.at;cloud=null;cloudSave();cloudState='';renderCloud();
+  if(t)fetch(CLOUD_URL+'/auth/v1/logout',{method:'POST',headers:{apikey:CLOUD_KEY,Authorization:'Bearer '+t}}).catch(()=>{});
+}
+// links do e-mail (confirmar conta / nova senha) voltam para o app com os dados da sessão no endereço
+async function cloudFromLink(){
+  const h=new URLSearchParams(location.hash.slice(1));
+  if(!h.get('access_token')&&!h.get('error'))return;
+  history.replaceState(null,'',location.pathname+location.search);
+  if(h.get('error'))return alert('O link do e-mail expirou ou já foi usado. Peça um novo.');
+  cloud={};cloudSetSession({access_token:h.get('access_token'),refresh_token:h.get('refresh_token'),expires_in:+h.get('expires_in')||3600});
+  try{const u=await fetch(CLOUD_URL+'/auth/v1/user',{headers:{apikey:CLOUD_KEY,Authorization:'Bearer '+cloud.at}}).then(r=>r.json());cloud.email=u.email||'';cloud.uid=u.id||'';cloudSave()}catch(e){}
+  if(h.get('type')==='recovery'){
+    const pw=prompt('Digite a nova senha (mínimo 6 caracteres):');
+    if(pw&&pw.length>=6){try{await fetch(CLOUD_URL+'/auth/v1/user',{method:'PUT',headers:{apikey:CLOUD_KEY,Authorization:'Bearer '+cloud.at,'Content-Type':'application/json'},body:JSON.stringify({password:pw})});toast('Senha alterada ✓')}catch(e){alert('Não foi possível trocar a senha.')}}
+  }
+  if(demo){alert('Você está no modo teste. Saia do modo teste para ligar a nuvem aos seus dados reais.');return renderCloud()}
+  try{await cloudLink()}catch(e){cloudState='erro'}
+  renderCloud();
+}
+function renderCloud(){
+  const box=$('cloudBox');if(!box)return;
+  let undo=null;try{undo=JSON.parse(localStorage.getItem(CLOUD_UNDO)||'null')}catch(e){}
+  if(!cloud||!cloud.rt){
+    box.innerHTML=`<p class="muted">Guarde uma cópia dos seus dados na nuvem, automaticamente. Se trocar ou perder o celular, é só entrar com o mesmo e-mail e senha para recuperar tudo. Cada pessoa só vê os próprios dados.</p>
+      ${cloudState==='sair'?'<p class="muted" style="color:var(--red)">Sua sessão expirou. Entre de novo para continuar salvando na nuvem.</p>':''}
+      ${cloud?.wait?`<p class="muted">Falta confirmar o e-mail <b>${esc(cloud.email)}</b>: abra a mensagem que enviamos, toque no link e depois entre aqui.</p>`:''}
+      <div class="field"><label>E-mail</label><input id="cloudEmail" type="email" autocomplete="username" autocapitalize="off" value="${esc(cloud?.email||'')}"></div>
+      <div class="field"><label>Senha</label><input id="cloudPw" type="password" autocomplete="current-password" placeholder="mínimo 6 caracteres"></div>
+      <div class="row" style="margin-top:10px"><button onclick="cloudSignIn(false)" ${cloudState==='entrando'?'disabled':''}>${cloudState==='entrando'?'Entrando…':'Entrar'}</button><button class="secondary" onclick="cloudSignIn(true)">Criar conta</button></div>
+      <p style="margin:10px 0 0;text-align:center"><a href="#" onclick="event.preventDefault();cloudForgot()" style="color:var(--muted);font-size:13px">Esqueci a senha</a></p>`;
+    return;
+  }
+  const t=cloud.last?new Date(cloud.last).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'';
+  const st=demo?'⏸️ Pausada no modo teste (os dados de exemplo nunca vão para a nuvem).':
+    !cloud.linked?'Conectando…':
+    cloudState==='enviando'?'⏳ Enviando…':cloudState==='escolher'?'⚠️ Escolha qual versão vale para continuar salvando.':
+    cloudState==='offline'||(!navigator.onLine&&cloud.dirty)?'📴 Sem internet: as alterações serão enviadas quando a conexão voltar.':
+    cloudState==='erro'?'⚠️ Não foi possível enviar agora. O app tenta de novo sozinho.':
+    cloud.dirty?'⏳ Alterações aguardando envio…':t?'✅ Tudo salvo na nuvem · '+t:'✅ Conectado';
+  box.innerHTML=`<p class="muted">Conectada como <b>${esc(cloud.email||'')}</b></p><p style="margin:6px 0 12px">${st}</p>
+    <div class="row">${cloudState==='escolher'?`<button onclick="cloudCompare('outro')">Escolher versão</button>`:`<button onclick="cloudPush()" ${demo?'disabled':''}>Salvar agora</button>`}<button class="secondary" onclick="cloudLogout()">Sair da conta</button></div>
+    ${undo&&!demo?`<p style="margin:10px 0 0;text-align:center"><a href="#" onclick="event.preventDefault();cloudUndo()" style="color:var(--muted);font-size:13px">Desfazer: voltar aos dados que estavam neste aparelho antes de trazer da nuvem</a></p>`:''}`;
+}
+window.addEventListener('online',()=>{if(cloud?.dirty)cloudPush();else renderCloud()});
+window.addEventListener('offline',()=>renderCloud());
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&cloud?.dirty){clearTimeout(cloudTimer);cloudPush()}});
+function cloudInit(){
+  renderCloud();
+  if(location.hash.includes('access_token=')||location.hash.includes('error='))return cloudFromLink();
+  if(cloud?.rt&&!cloud.linked&&!demo)return cloudLink().catch(()=>{cloudState='erro';renderCloud()});
+  if(cloudOn()&&!demo)cloudPush();
+}
+
 /* ---------- atualização do app ---------- */
-const APP_VERSION='2026.12.12-2';
+const APP_VERSION='2026.12.12-3';
 $('appVersion').textContent=APP_VERSION;
 // Busca a versão nova no servidor, limpa o cache do app e recarrega (os dados ficam no localStorage, não são afetados)
 async function updateApp(){
@@ -1685,7 +1906,7 @@ if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController)$('updBar').hidden=false});
 }
 renderAll();
-loadPhotos().then(()=>{if(Object.keys(photos).length)renderAll()});
+loadPhotos().then(()=>{if(Object.keys(photos).length)renderAll()}).finally(cloudInit);
 </script>
 </body>
 </html>
