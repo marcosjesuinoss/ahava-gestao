@@ -126,7 +126,9 @@
     .itemrow{display:grid;grid-template-columns:1fr 60px 86px 38px;gap:6px;margin-bottom:8px;align-items:center}.itemrow button{padding:10px 0}
     /* peça do pedido: foto + nome em cima, quantidade e preço embaixo */
     .itemrow.two{grid-template-columns:70px 1fr 42px;gap:6px 8px;padding:10px;border:1px solid var(--line);border-radius:16px;align-items:end}
-    .itemrow.two .psel,.itemrow.two .iNote{grid-column:1/-1}.inote-v{font-size:12px;color:var(--muted);display:block}
+    .itemrow.two .psel,.itemrow.two .iNote,.itemrow.two .iVar{grid-column:1/-1}
+    .varrow{display:grid;grid-template-columns:minmax(0,1fr) 54px 76px 38px;gap:6px;margin-bottom:6px;align-items:center}.varrow button{padding:10px 0}.varhead{font-size:11px;color:var(--muted);font-weight:600;margin-bottom:4px}
+    .vchips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.vchips .pill{font-size:11px}.inote-v{font-size:12px;color:var(--muted);display:block}
     .itemrow.two .psel{grid-column:1/-1}.itemrow.two .mini{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--muted);margin:0}
     .psel{display:flex;align-items:center;gap:8px;min-width:0}.psel select{min-width:0;flex:1}
     /* fotos das peças */
@@ -405,8 +407,18 @@
     <div class="field" id="pQtyBox"><label>Quantidade em estoque *</label><input id="pQty" type="number" inputmode="numeric" min="0" step="1" value="1"></div>
     <div class="field"><label>Custo unitário (R$) *</label><input id="pCost" type="text" inputmode="decimal" autocomplete="off" oninput="updatePriceCalc()"></div>
     <div class="field"><label>Preço de venda (R$) *</label><input id="pPrice" type="text" inputmode="decimal" autocomplete="off" oninput="updatePriceCalc()"></div>
-    <div class="field" id="pMinBox"><label>Estoque mínimo</label><input id="pMin" type="number" inputmode="numeric" min="0" step="1" value="2"></div>
+    <div class="field" id="pMinBox"><label id="pMinLbl">Estoque mínimo</label><input id="pMin" type="number" inputmode="numeric" min="0" step="1" value="2"></div>
     <div class="field full"><label>Detalhes</label><input id="pDetails" maxlength="200" autocomplete="off" placeholder="Ex.: contas 6mm, sem nome"></div>
+  </div>
+  <div id="pVarWrap">
+    <label class="check"><input type="checkbox" id="pHasVar" onchange="toggleVariants()"> Esta peça tem variações (cores, tamanhos…)</label>
+    <div id="pVarBox" hidden style="margin-top:6px">
+      <div class="varrow varhead"><span>Variação</span><span>Qtd.</span><span>Preço próprio</span><span></span></div>
+      <div id="pVarRows"></div>
+      <button class="secondary sm" type="button" onclick="addVarRow();updateVarTotal()">+ Variação</button>
+      <div class="muted" style="margin-top:8px;font-size:12px">Preço próprio é opcional: vazio usa o preço da peça. O estoque mínimo vale para cada variação.</div>
+      <div class="muted" style="margin-top:4px" id="pVarTotal"></div>
+    </div>
   </div>
   <details open style="margin-top:14px" class="card" id="pCalcBox">
     <summary style="text-align:left;margin:0;font-size:15px">💡 Sugestão de preço de venda</summary>
@@ -776,7 +788,7 @@ const msgs=()=>({...MSG_DEFAULT,...(db.messages||{})});
 const fillMsg=(tpl,v)=>tpl.replace(/\{(\w+)\}/g,(m,k)=>v[k]??m);
 function orderVars(o,i){
   const inst=o.installments.slice().sort((x,y)=>x.due.localeCompare(y.due)),n=inst.length;
-  const itens=o.items.map(it=>`• ${it.qty}× ${it.name}${it.note?` (${it.note})`:''} — ${money(it.qty*it.price)}`).join('\n')+(o.discount?`\n• Desconto — -${money(o.discount)}`:'');
+  const itens=o.items.map(it=>`• ${it.qty}× ${itemLabel(it)}${it.note?` (${it.note})`:''} — ${money(it.qty*it.price)}`).join('\n')+(o.discount?`\n• Desconto — -${money(o.discount)}`:'');
   const parcelas=n===0?'':n===1?(inst[0].paidAt?'Pago ✅':`Vencimento: ${fmtD(inst[0].due)}`):inst.map((p,ix)=>`${ix+1}/${n} · ${money(p.value)} · ${p.paidAt?'pago ✅':'vence '+fmtD(p.due)}`).join('\n');
   return {nome:custOf(o)?.name||'cliente',pedido:num(o),loja:msgs().store,data:fmtD(o.date),total:money(orderTotal(o)),itens,
     pagamento:o.payMethod+(n>1?` em ${n}x`:''),parcelas,valor:i?money(i.value):'',vencimento:i?fmtD(i.due):''};
@@ -855,8 +867,8 @@ function renderInicio(){
   $('dueList').innerHTML=due.length?due.map(i=>{const c=custOf(i.o),wa=c?.phone?waLink(c.phone,chargeMsg(i.o,i)):'';return `<div class="inst"><div><b>${esc(custName(i.o))}</b> <span class="muted">${num(i.o)}</span><div class="muted ${i.due<t?'neg':''}">${i.due<t?'Venceu':'Vence'} em ${fmtD(i.due)} · ${money(i.value)}</div></div><span class="row nowrap" style="gap:6px">${wa?`<a class="btn secondary sm" target="_blank" rel="noopener" href="${wa}">Cobrar</a>`:''}<button class="sm" onclick="payInst('${i.o.id}','${i.id}')">Receber</button></span></div>`}).join(''):'<div class="empty">Nada para receber nos próximos dias.</div>';
   const openSt=STATUSES.filter(s=>!['concluido','cancelado'].includes(s.k)).map(s=>({...s,n:db.orders.filter(o=>o.status===s.k).length})).filter(s=>s.n);
   $('openOrders').innerHTML=openSt.length?openSt.map(s=>`<button class="srow" onclick="filterStatus('${s.k}')"><span class="dot ${s.c}"></span>${s.l}<span class="cnt">${s.n}</span><span class="chev">›</span></button>`).join(''):'<div class="empty">Nenhum pedido em aberto.</div>';
-  const low=goods().filter(p=>p.qty<=p.min);
-  $('lowStock').innerHTML=low.length?low.map(p=>`<div class="line"><span>${esc(p.name)}</span><span class="pill low">${p.qty} un.</span></div>`).join(''):'<div class="empty">Nenhuma peça abaixo do estoque mínimo. ✨</div>';
+  const low=goods().filter(isLow).flatMap(p=>p.variants?.length?lowVariants(p).map(v=>({n:p.name+' · '+v.name,q:v.qty})):[{n:p.name,q:p.qty}]);
+  $('lowStock').innerHTML=low.length?low.map(r=>`<div class="line"><span>${esc(r.n)}</span><span class="pill low">${r.q?r.q+' un.':'esgotada'}</span></div>`).join(''):'<div class="empty">Nenhuma peça abaixo do estoque mínimo. ✨</div>';
 }
 
 /* ---------- pedidos ---------- */
@@ -867,30 +879,43 @@ function renderOrders(){
   const q=($('orderSearch').value||'').toLowerCase().trim();
   let list=db.orders.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.number-a.number);
   if(orderStatusFilter)list=list.filter(o=>o.status===orderStatusFilter);
-  if(q)list=list.filter(o=>(num(o)+' '+custName(o)+' '+o.items.map(i=>i.name+' '+(i.note||'')).join(' ')).toLowerCase().includes(q));
+  if(q)list=list.filter(o=>(num(o)+' '+custName(o)+' '+o.items.map(i=>itemLabel(i)+' '+(i.note||'')).join(' ')).toLowerCase().includes(q));
   $('orderFilter').innerHTML=(orderStatusFilter?`<button class="secondary sm" onclick="orderStatusFilter='';renderOrders()">${ST[orderStatusFilter].l} ✕</button>`:'')
     +(q||orderStatusFilter?`<div class="count">${list.length} resultado${list.length===1?'':'s'}${list.length?` · ${money(sum(list.filter(isActive),orderTotal))}`:''}</div>`:'');
   $('orderList').innerHTML=list.length?list.slice(0,200).map(o=>`<button class="item" onclick="viewOrder('${o.id}')"><div class="row between nowrap"><b>${num(o)} · ${esc(custName(o))}</b><b>${money(orderTotal(o))}</b></div><div class="row between nowrap" style="margin-top:4px"><span class="muted">${fmtD(o.date)} · ${sum(o.items,'qty')} peça(s)</span>${statusPill(o.status)}</div>${payState(o)?`<div style="margin-top:6px">${payState(o)}</div>`:''}</button>`).join(''):'<div class="empty">Nenhum pedido encontrado.</div>';
   $('ordersStatus').innerHTML=STATUSES.map(s=>`<button class="srow" onclick="filterStatus('${s.k}')"><span class="dot ${s.c}"></span>${s.l}<span class="cnt">${db.orders.filter(o=>o.status===s.k).length}</span><span class="chev">›</span></button>`).join('');
 }
 const goods=()=>db.products.filter(p=>!p.service); // só o que é estoque de verdade (sem serviços)
+// Estoque baixo: com variações, cada variação é comparada com o mínimo da peça
+const lowVariants=p=>(p.variants||[]).filter(v=>v.qty<=p.min);
+const isLow=p=>!p.service&&(p.variants?.length?lowVariants(p).length>0:p.qty<=p.min);
 function productOptions(sel){return db.products.map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.name)} (${p.service?'serviço':p.qty+' em estoque'})</option>`).join('')}
 function addItemRow(it){
   const row=document.createElement('div');row.className='itemrow two';
   const pid=it?.productId||(db.products.find(p=>p.qty>0&&!p.service)||db.products[0]).id;
   const p=db.products.find(x=>x.id===pid);
-  row.innerHTML=`<div class="psel"><span class="iThumb">${thumb(pid,'sm')}</span><select class="iProd">${productOptions(pid)}${p?'':`<option value="${esc(pid)}" selected>${esc(it.name)} (removida)</option>`}</select></div><label class="mini">Qtd.<input class="iQty" type="number" inputmode="numeric" min="1" step="1" value="${it?.qty||1}"></label><label class="mini">Preço unitário (R$)<input class="iPrice" type="text" inputmode="decimal" autocomplete="off" value="${fmtIn(it?.price??p?.price??'')}"></label><button class="danger" type="button" title="Remover">✕</button><input class="iNote" maxlength="200" autocomplete="off" placeholder="Detalhe (nome, cor…) — opcional" value="${esc(it?.note||'')}">`;
-  row.querySelector('.iProd').onchange=e=>{const np=db.products.find(x=>x.id===e.target.value);row.querySelector('.iPrice').value=fmtIn(np?.price??'');row.querySelector('.iThumb').innerHTML=thumb(e.target.value,'sm');updateOrderTotals()};
+  row.innerHTML=`<div class="psel"><span class="iThumb">${thumb(pid,'sm')}</span><select class="iProd">${productOptions(pid)}${p?'':`<option value="${esc(pid)}" selected>${esc(it.name)} (removida)</option>`}</select></div><label class="mini iVar" hidden>Cor / variação<select class="iVarSel"></select></label><label class="mini">Qtd.<input class="iQty" type="number" inputmode="numeric" min="1" step="1" value="${it?.qty||1}"></label><label class="mini">Preço unitário (R$)<input class="iPrice" type="text" inputmode="decimal" autocomplete="off" value="${fmtIn(it?.price??varPrice(p,it?itemVariant(p,it):defaultVariant(p)))}"></label><button class="danger" type="button" title="Remover">✕</button><input class="iNote" maxlength="200" autocomplete="off" placeholder="Detalhe (nome, cor…) — opcional" value="${esc(it?.note||'')}">`;
+  fillVariants(row,p,it?itemVariant(p,it)?.id:defaultVariant(p)?.id);
+  row.querySelector('.iProd').onchange=e=>{const np=db.products.find(x=>x.id===e.target.value),dv=defaultVariant(np);fillVariants(row,np,dv?.id);row.querySelector('.iPrice').value=fmtIn(varPrice(np,dv));row.querySelector('.iThumb').innerHTML=thumb(e.target.value,'sm');updateOrderTotals()};
+  row.querySelector('.iVarSel').onchange=e=>{const np=db.products.find(x=>x.id===row.querySelector('.iProd').value);row.querySelector('.iPrice').value=fmtIn(varPrice(np,np?.variants?.find(v=>v.id===e.target.value)));updateOrderTotals()};
   row.querySelector('.iQty').oninput=row.querySelector('.iPrice').oninput=updateOrderTotals;
   row.querySelector('button').onclick=()=>{row.remove();updateOrderTotals()};
   $('oItems').appendChild(row);
 }
+// variação sugerida ao escolher a peça: a 1ª com estoque
+function defaultVariant(p){return p?.variants?.length?(p.variants.find(v=>v.qty>0)||p.variants[0]):null}
+function varPrice(p,v){return v?.price??p?.price??''}
+function fillVariants(row,p,sel){
+  const box=row.querySelector('.iVar'),vs=p?.variants||[];box.hidden=!vs.length;
+  row.querySelector('.iVarSel').innerHTML=vs.map(v=>`<option value="${v.id}" ${v.id===sel?'selected':''}>${esc(v.name)} (${v.qty>0?v.qty+' em estoque':'esgotado'})${v.price!=null?' · '+money(v.price):''}</option>`).join('');
+}
+const itemLabel=i=>i.name+(i.variant?' · '+i.variant:'');
 function readItems(){
   const old=editingOrder?Object.fromEntries(editingOrder.items.map(i=>[i.productId,i])):{};
   return [...$('oItems').querySelectorAll('.itemrow')].map(r=>{
     const pid=r.querySelector('.iProd').value,p=db.products.find(x=>x.id===pid);
-    const note=r.querySelector('.iNote').value.trim();
-    return {productId:pid,name:p?.name||old[pid]?.name||'Peça',qty:Math.floor(Number(r.querySelector('.iQty').value)),price:round2(r.querySelector('.iPrice').value),cost:old[pid]?.cost??p?.cost??0,...(note?{note}:{})};
+    const note=r.querySelector('.iNote').value.trim(),v=p?.variants?.find(x=>x.id===r.querySelector('.iVarSel').value);
+    return {...(v?{variantId:v.id,variant:v.name}:{}),productId:pid,name:p?.name||old[pid]?.name||'Peça',qty:Math.floor(Number(r.querySelector('.iQty').value)),price:round2(r.querySelector('.iPrice').value),cost:old[pid]?.cost??p?.cost??0,...(note?{note}:{})};
   });
 }
 function readOrderForm(){
@@ -961,13 +986,25 @@ function rebalance(o,total){
   return [...paid,...unpaid].sort((a,b)=>a.due.localeCompare(b.due));
 }
 // Aplica no estoque a diferença entre a versão antiga e a nova do pedido (pedidos cancelados não ocupam estoque)
+// Variação de um item: a escolhida no pedido; se ela não existir mais (ou o pedido é de antes das variações), a 1ª da peça
+function itemVariant(p,i){return p?.variants?.length?(p.variants.find(v=>v.id===i.variantId)||p.variants[0]):null}
 function applyStock(oldO,newO){
-  const d={},add=(o,s)=>{if(o&&isActive(o))o.items.forEach(i=>d[i.productId]=(d[i.productId]||0)+s*i.qty)};
-  add(oldO,1);add(newO,-1);
+  // back = o que volta da versão antiga, take = o que sai na versão nova, por peça (e variação)
+  const back={},take={},ref={};
+  const add=(o,acc)=>{if(o&&isActive(o))o.items.forEach(i=>{const p=db.products.find(x=>x.id===i.productId);if(p?.service)return;const v=itemVariant(p,i),k=i.productId+'|'+(v?.id||'');ref[k]={p,v,name:i.name};acc[k]=(acc[k]||0)+i.qty})};
+  add(oldO,back);add(newO,take);
   const problems=[];
-  for(const pid in d){const p=db.products.find(x=>x.id===pid);if(p?.service)continue;if(!p){if(d[pid]<0)problems.push('Uma peça do pedido foi removida do estoque');continue}if(p.qty+d[pid]<0)problems.push(`${p.name}: faltam ${-(p.qty+d[pid])} un. (disponível: ${p.qty+Math.max(0,(oldO&&isActive(oldO)?sum(oldO.items.filter(i=>i.productId===pid),'qty'):0))})`)}
+  for(const k in ref){
+    const {p,v,name}=ref[k],b=back[k]||0,t=take[k]||0;
+    if(!p){if(t>b)problems.push('Uma peça do pedido foi removida do estoque');continue}
+    const cur=v?v.qty:p.qty;
+    if(cur+b-t<0)problems.push(`${p.name}${v?' · '+v.name:''}: faltam ${t-b-cur} un. (disponível: ${cur+b})`);
+  }
   if(problems.length){alert('Estoque insuficiente:\n\n'+problems.join('\n'));return false}
-  for(const pid in d){const p=db.products.find(x=>x.id===pid);if(p&&!p.service)p.qty+=d[pid]}
+  for(const k in ref){
+    const {p,v}=ref[k],d=(back[k]||0)-(take[k]||0);if(!p||!d)continue;
+    if(v){v.qty+=d;p.qty=sum(p.variants,'qty')}else p.qty+=d;
+  }
   return true;
 }
 function saveOrder(){
@@ -1020,7 +1057,7 @@ function viewOrder(id){
   <label>Status</label><select onchange="setStatus('${o.id}',this.value)">${STATUSES.map(s=>`<option value="${s.k}" ${s.k===o.status?'selected':''}>${s.l}</option>`).join('')}</select>
   ${nextStatus(o)?`<button style="width:100%;margin-top:10px" onclick="advanceOrder('${o.id}')">Avançar para “${ST[nextStatus(o)].l}” →</button>`:''}
   <h3 style="margin:16px 0 4px">Peças</h3>
-  ${o.items.map(i=>`<div class="line" style="align-items:center"><span class="pcell">${thumb(i.productId,'sm',true)}<span>${i.qty}× ${esc(i.name)}${i.note?`<span class="inote-v">${esc(i.note)}</span>`:''}</span></span><span>${money(i.qty*i.price)}</span></div>`).join('')}
+  ${o.items.map(i=>`<div class="line" style="align-items:center"><span class="pcell">${thumb(i.productId,'sm',true)}<span>${i.qty}× ${esc(itemLabel(i))}${i.note?`<span class="inote-v">${esc(i.note)}</span>`:''}</span></span><span>${money(i.qty*i.price)}</span></div>`).join('')}
   ${o.discount?`<div class="line"><span>Desconto${o.discountPct?` (${fmtPctIn(o.discountPct)}%)`:''}</span><span>- ${money(o.discount)}</span></div>`:''}
   <div class="line total"><b>Total</b><b>${money(orderTotal(o))}</b></div>
   <div class="line"><span class="muted">Custos (peças + venda)</span><span class="muted">${money(orderCogs(o)+orderExtra(o))}</span></div>
@@ -1071,8 +1108,8 @@ function insights(){
   const stuck=act.filter(o=>!['concluido','garantia'].includes(o.status)&&o.date<=addDays(t,-7));
   if(stuck.length)add('warn','📦',`<b>${stuck.length} pedido${stuck.length>1?'s':''}</b> aberto${stuck.length>1?'s':''} há mais de 7 dias (ex.: ${num(stuck[0])} em “${ST[stuck[0].status].l}”). Abra e use “Avançar” para atualizar o status.`);
   // reposição: peças que vendem e estão acabando
-  const restock=goods().filter(p=>p.qty<=p.min&&soldQty(p.id,60)>0).sort((a,b)=>soldQty(b.id,60)-soldQty(a.id,60));
-  if(restock.length)add('warn','🔁',`Repor estoque: ${restock.slice(0,3).map(p=>`<b>${esc(p.name)}</b> (vendeu ${soldQty(p.id,60)} em 60 dias, ${p.qty?`restam ${p.qty}`:'esgotada'})`).join(', ')}${restock.length>3?` e mais ${restock.length-3}`:''}.`);
+  const restock=goods().filter(p=>isLow(p)&&soldQty(p.id,60)>0).sort((a,b)=>soldQty(b.id,60)-soldQty(a.id,60));
+  if(restock.length)add('warn','🔁',`Repor estoque: ${restock.slice(0,3).map(p=>`<b>${esc(p.name)}</b> (vendeu ${soldQty(p.id,60)} em 60 dias, ${p.variants?.length?`acabando: ${lowVariants(p).map(v=>esc(v.name)).join(', ')}`:p.qty?`restam ${p.qty}`:'esgotada'})`).join(', ')}${restock.length>3?` e mais ${restock.length-3}`:''}.`);
   // meta
   const sold=soldIn(o=>o.date.slice(0,7)===m);
   if(db.goal>0){
@@ -1157,7 +1194,7 @@ const daysUntil=s=>Math.round((parseD(s)-parseD(today()))/864e5);
 function strategies(){
   const out=[],act=db.orders.filter(isActive),abc=abcCurve(),A=abc.rows.filter(r=>r.cls==='A'&&!r.idle),C=abc.rows.filter(r=>r.cls==='C');
   const prod=id=>db.products.find(p=>p.id===id);
-  const lowA=A.map(r=>prod(r.id)).filter(p=>p&&!p.service&&p.qty<=p.min);
+  const lowA=A.map(r=>prod(r.id)).filter(p=>p&&isLow(p));
   if(lowA.length)out.push(['🔁','Reponha primeiro as campeãs',`${lowA.map(p=>`<b>${esc(p.name)}</b>`).join(', ')} ${lowA.length>1?'são':'é'} curva A e ${lowA.length>1?'estão':'está'} acabando. Faltar peça A é perder a maior parte das vendas.`]);
   const cStock=C.map(r=>prod(r.id)).filter(p=>p&&p.qty>0);
   if(A[0]&&cStock[0]&&prod(A[0].id)){
@@ -1290,7 +1327,7 @@ function updatePriceCalc(){
 /* ---------- estoque ---------- */
 function renderProducts(){
   const q=($('productSearch').value||'').toLowerCase();
-  const list=db.products.filter(p=>(p.name+' '+p.sku+' '+p.category).toLowerCase().includes(q));
+  const list=db.products.filter(p=>(p.name+' '+p.sku+' '+p.category+' '+(p.variants||[]).map(v=>v.name).join(' ')).toLowerCase().includes(q));
   $('productCount').textContent=q?`${list.length} resultado${list.length===1?'':'s'} · ${sum(list,p=>Number(p.qty))} peça${sum(list,p=>Number(p.qty))===1?'':'s'} em estoque`:'';
   const pcs=sum(goods(),p=>Number(p.qty)),costV=sum(goods(),p=>p.cost*p.qty),saleV=sum(goods(),p=>p.price*p.qty);
   const ranked=db.products.filter(p=>productMargin(p)!=null).sort((a,b)=>productMargin(b)-productMargin(a)),best=ranked[0],worst=ranked[ranked.length-1];
@@ -1302,7 +1339,7 @@ function renderProducts(){
     <button class="wide" onclick="openProduct()">+ Nova peça</button>
     ${best?`<div class="card"><div class="row between nowrap"><div><div class="muted">🏆 Maior margem</div><b>${esc(best.name)}</b></div><span class="pill ok">${fmtPct(productMargin(best)*100)}</span></div>
     ${worst&&worst!==best?`<div class="row between nowrap" style="margin-top:10px"><div><div class="muted">Menor margem</div><b>${esc(worst.name)}</b></div><span class="pill ${productMargin(worst)<0.2?'bad':'warn'}">${fmtPct(productMargin(worst)*100)}</span></div>`:''}</div>`:''}`;
-  $('productRows').innerHTML=list.length?list.map(p=>{const m=productMargin(p);return `<tr><td><div class="pcell">${thumb(p.id,'',true)}<div><b>${esc(p.name)}</b><br><span class="muted">${esc([p.sku,p.details].filter(Boolean).join(' · '))}</span></div></div></td><td>${esc(p.category)}</td><td>${p.service?'<span class="pill">Serviço</span>':`<span class="pill ${p.qty<=p.min?'low':''}">${p.qty}</span>`}</td><td>${money(p.cost)}</td><td>${money(p.price)}</td><td>${m==null?'—':`<span class="pill ${m<0.2?'bad':m<0.4?'warn':'ok'}">${fmtPct(m*100)}</span>`}</td><td><div class="actions"><button class="secondary" onclick="openProduct('${p.id}')">Editar</button><button class="danger" onclick="deleteProduct('${p.id}')">Excluir</button></div></td></tr>`}).join(''):'<tr><td colspan="7" class="empty">Cadastre sua primeira peça para começar.</td></tr>';
+  $('productRows').innerHTML=list.length?list.map(p=>{const m=productMargin(p);return `<tr><td><div class="pcell">${thumb(p.id,'',true)}<div><b>${esc(p.name)}</b><br><span class="muted">${esc([p.sku,p.details].filter(Boolean).join(' · '))}</span>${p.variants?.length?`<div class="vchips">${p.variants.map(v=>`<span class="pill ${v.qty<=p.min?'low':''}">${esc(v.name)} ${v.qty}</span>`).join('')}</div>`:''}</div></div></td><td>${esc(p.category)}</td><td>${p.service?'<span class="pill">Serviço</span>':`<span class="pill ${isLow(p)?'low':''}">${p.qty}</span>`}</td><td>${money(p.cost)}</td><td>${money(p.price)}</td><td>${m==null?'—':`<span class="pill ${m<0.2?'bad':m<0.4?'warn':'ok'}">${fmtPct(m*100)}</span>`}</td><td><div class="actions"><button class="secondary" onclick="openProduct('${p.id}')">Editar</button><button class="danger" onclick="deleteProduct('${p.id}')">Excluir</button></div></td></tr>`}).join(''):'<tr><td colspan="7" class="empty">Cadastre sua primeira peça para começar.</td></tr>';
 }
 function openProduct(id){
   const p=id?db.products.find(x=>x.id===id):null,pr=db.pricing;
@@ -1310,18 +1347,53 @@ function openProduct(id){
   $('pName').value=p?.name||'';$('pSku').value=p?.sku||'';$('pCategory').value=p?.category||'Colar';$('pQty').value=p?.qty??1;$('pCost').value=fmtIn(p?.cost??'');$('pPrice').value=fmtIn(p?.price??'');$('pMin').value=p?.min??2;
   $('pPrep').value=p?.prepMin||'';$('pPack').value=fmtIn(p?p.pack||0:pr.pack||0);$('pExtra').value=fmtIn(p?.extra||0);$('pMargin').value=String(p?.margin??pr.margin).replace('.',',');
   $('pPricingInfo').textContent=`Imposto ${fmtPct(pr.tax)} · taxa do cartão ${fmtPct(pr.card)} · sua hora ${money(pr.hourly)} — ajuste em ⚙ Configurações.`;
-  $('pDetails').value=p?.details||'';$('pService').checked=!!p?.service;toggleService();
+  $('pDetails').value=p?.details||'';$('pService').checked=!!p?.service;
+  $('pVarRows').innerHTML='';(p?.variants||[]).forEach(addVarRow);$('pHasVar').checked=!!p?.variants?.length;
+  toggleService();
   $('pBuy').checked=!p;pendingPhoto=undefined;showPhotoEdit();updatePriceCalc();openModal('productModal');
 }
 // Serviço: entra no pedido e soma no total, mas não tem quantidade nem mexe no estoque
 function toggleService(){
   const s=$('pService').checked;
-  ['pQtyBox','pMinBox','pBuyBox'].forEach(k=>$(k).hidden=s);
+  ['pMinBox','pBuyBox','pVarWrap'].forEach(k=>$(k).hidden=s);
   $('productTitle').textContent=$('pId').value?(s?'Editar serviço':'Editar peça'):(s?'Novo serviço':'Nova peça');
+  toggleVariants();
 }
+/* Variações (cores, tamanhos…): cada uma tem a sua quantidade e, se quiser, preço próprio.
+   A quantidade da peça passa a ser a soma das variações. */
+function toggleVariants(){
+  const on=$('pHasVar').checked&&!$('pService').checked;
+  if(on&&!$('pVarRows').children.length){addVarRow({name:'Padrão',qty:Math.max(0,Math.floor(Number($('pQty').value))||0)})} // o estoque atual vira a 1ª variação
+  if(!on&&$('pVarRows').children.length&&!$('pService').checked){$('pQty').value=sum(readVariantRows(),'qty');$('pVarRows').innerHTML=''} // desligou: o total volta para a quantidade da peça
+  $('pVarBox').hidden=!on;$('pQtyBox').hidden=on||$('pService').checked;
+  $('pMinLbl').textContent=on?'Estoque mínimo por variação':'Estoque mínimo';
+  updateVarTotal();
+}
+function addVarRow(v){
+  const r=document.createElement('div');r.className='varrow';r.dataset.id=v?.id||uid();
+  r.innerHTML=`<input class="vName" maxlength="40" autocomplete="off" placeholder="Ex.: Dourado" value="${esc(v?.name||'')}"><input class="vQty" type="number" inputmode="numeric" min="0" step="1" value="${v?.qty??0}"><input class="vPrice" type="text" inputmode="decimal" autocomplete="off" placeholder="—" value="${v?.price!=null?fmtIn(v.price):''}"><button class="danger" type="button" title="Remover">✕</button>`;
+  r.querySelector('.vQty').oninput=updateVarTotal;
+  r.querySelector('button').onclick=()=>{r.remove();updateVarTotal()};
+  $('pVarRows').appendChild(r);
+}
+function readVariantRows(){
+  return [...$('pVarRows').querySelectorAll('.varrow')].map(r=>{const pr=r.querySelector('.vPrice').value.trim();return {id:r.dataset.id,name:r.querySelector('.vName').value.trim(),qty:Math.floor(Number(r.querySelector('.vQty').value)),price:pr===''?null:pr}});
+}
+function updateVarTotal(){const t=sum(readVariantRows(),v=>v.qty>0?v.qty:0);$('pVarTotal').textContent=`Quantidade total: ${t} un.`}
 function saveProduct(){
   const svc=$('pService').checked;
-  const name=$('pName').value.trim(),cost=round2($('pCost').value),price=round2($('pPrice').value),qty=svc?0:Math.floor(Number($('pQty').value));
+  const hasVar=!svc&&$('pHasVar').checked;
+  let variants=null;
+  if(hasVar){
+    const rows=readVariantRows(),names=rows.map(v=>v.name.toLowerCase());
+    if(!rows.length){alert('Adicione pelo menos uma variação ou desmarque a opção de variações.');return}
+    if(rows.some(v=>!v.name)){alert('Dê um nome para cada variação (ex.: Dourado, Prata).');return}
+    if(names.some((n,i)=>names.indexOf(n)!==i)){alert('Há duas variações com o mesmo nome.');return}
+    if(rows.some(v=>!(v.qty>=0))){alert('Confira a quantidade de cada variação.');return}
+    if(rows.some(v=>v.price!=null&&!numOk(v.price))){alert('Confira o preço próprio das variações (deixe vazio para usar o preço da peça).');return}
+    variants=rows.map(v=>({id:v.id,name:v.name,qty:v.qty,...(v.price!=null?{price:round2(v.price)}:{})}));
+  }
+  const name=$('pName').value.trim(),cost=round2($('pCost').value),price=round2($('pPrice').value),qty=svc?0:hasVar?sum(variants,'qty'):Math.floor(Number($('pQty').value));
   if(!name||!numOk($('pCost').value)||!numOk($('pPrice').value)||!(qty>=0)){alert(svc?'Preencha nome, custo e preço corretamente.':'Preencha nome, quantidade, custo e preço corretamente.');return}
   const old=db.products.find(x=>x.id===$('pId').value),f=readProductForm();
   // ...old mantém campos que este formulário não mostra
@@ -1329,6 +1401,7 @@ function saveProduct(){
     prepMin:f.prepMin,pack:round2(f.pack),extra:round2(f.extra),margin:isNaN(f.margin)?db.pricing.margin:f.margin,createdAt:old?old.createdAt:today()};
   const det=$('pDetails').value.trim();if(det)p.details=det;else delete p.details;
   if(svc)p.service=true;else delete p.service;
+  if(variants)p.variants=variants;else delete p.variants;
   const added=qty-(old?.qty||0);
   if(!svc&&$('pBuy').checked&&added>0&&cost>0)db.expenses.unshift({id:uid(),desc:`Compra de estoque: ${name} (${added} un.)`,category:'Compra de estoque',value:round2(added*cost),date:today(),paid:true,paidAt:today()});
   if(old)db.products[db.products.indexOf(old)]=p;else db.products.push(p);
@@ -1642,7 +1715,7 @@ function setAccent(v){
 setAccent(document.documentElement.dataset.accent||'');
 
 /* ---------- atualização do app ---------- */
-const APP_VERSION='2026.12.10-1';
+const APP_VERSION='2026.12.11-1';
 $('appVersion').textContent=APP_VERSION;
 // Busca a versão nova no servidor, limpa o cache do app e recarrega (os dados ficam no localStorage, não são afetados)
 async function updateApp(){

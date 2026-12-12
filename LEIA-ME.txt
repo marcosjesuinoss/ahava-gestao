@@ -36,6 +36,11 @@ O QUE O APP FAZ
 - Serviços (personalização, restauração…): cadastrados no estoque com a opção
   "É um serviço". Entram no pedido e no total, mas não usam estoque.
 - Clientes: campo de endereço. Peças: campo de detalhes.
+- Variações (cores, tamanhos…): opção no cadastro da peça. Cada variação tem
+  quantidade e preço próprio opcional; o total da peça é a soma. No pedido
+  escolhe-se a cor, e a baixa/devolução é feita nela. O estoque mínimo vale
+  para cada variação. Pedidos antigos de uma peça que ganhou variações, se
+  cancelados, devolvem as peças para a primeira variação.
 - Gestão inteligente (Início e Gestão): alertas de cobrança, pedidos parados,
   reposição, meta, ritmo de vendas, caixa, margens, peças paradas e clientes
   para reativar.
