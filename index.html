@@ -217,6 +217,7 @@
 </head>
 <body>
 <header><div class="head"><div><div class="brand">AHAVA</div><div class="sub">Semijoias · Gestão</div></div><div class="row nowrap" style="gap:12px"><div class="hdate" id="todayLbl"></div><button class="hbtn" onclick="go('config')" aria-label="Configurações" title="Configurações"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div></div></header>
+<div class="updbar" id="moveBar" hidden></div>
 <div class="updbar" id="updBar" hidden>Nova versão disponível <button class="sm" onclick="updateApp()">Atualizar agora</button></div>
 
 <main>
@@ -427,7 +428,7 @@
     <div class="formgrid" style="margin-top:12px">
       <div class="field"><label>Tempo de preparo (min)</label><input id="pPrep" type="text" inputmode="decimal" data-pct autocomplete="off" placeholder="0" oninput="updatePriceCalc()"></div>
       <div class="field"><label>Embalagem (R$)</label><input id="pPack" type="text" inputmode="decimal" autocomplete="off" oninput="updatePriceCalc()"></div>
-      <div class="field"><label>Outros custos por peça (R$)</label><input id="pExtra" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex.: brinde, etiqueta" oninput="updatePriceCalc()"></div>
+      <div class="field"><label id="pExtraLbl">Outros custos por peça (R$)</label><div class="row nowrap" style="gap:8px"><input id="pExtra" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex.: brinde, etiqueta" oninput="updatePriceCalc()" style="flex:1;min-width:0"><div class="seg" id="pExtraMode" style="margin:0;flex:none"><button type="button" data-xm="valor" class="on" onclick="setExtraMode('valor')">R$</button><button type="button" data-xm="pct" onclick="setExtraMode('pct')">%</button></div></div></div>
       <div class="field"><label>Margem de lucro desejada (%)</label><input id="pMargin" type="text" inputmode="decimal" data-pct autocomplete="off" oninput="updatePriceCalc()"></div>
     </div>
     <div class="muted" id="pPricingInfo" style="margin-top:8px"></div>
@@ -819,7 +820,7 @@ function renderAll(){
   $('todayLbl').innerHTML=`<b>${wd[0].toUpperCase()+wd.slice(1)}</b><br>${now.toLocaleDateString('pt-BR',{day:'2-digit',month:'long'})}`;
   renderInicio();renderOrders();renderProducts();renderGestao();renderCustomers();renderFinance();renderPricing();
   $('homeSmart').innerHTML=smartBlock();
-  renderSafety();renderMsgs();
+  renderSafety();renderMsgs();renderMove();
   if($('smartModal').classList.contains('open'))renderSmart();
   if(document.activeElement!==$('goalValue'))$('goalValue').value=db.goal?fmtIn(db.goal):'';
 }
@@ -1277,21 +1278,26 @@ function periodMetrics(a,b){
 
 /* ---------- precificação ---------- */
 // custo real de uma peça: custo de compra + embalagem + outros + tempo de preparo × valor da hora
-function unitCost(p){const pr=db.pricing;return (p.cost||0)+(p.pack||0)+(p.extra||0)+(p.prepMin||0)/60*(pr.hourly||0)}
+// "Outros custos por peça": valor em R$ ou, com extraMode 'pct', percentual sobre o custo da peça
+const extraVal=p=>p.extraMode==='pct'?round2((p.cost||0)*(p.extra||0)/100):(p.extra||0);
+let extraMode='valor';
+function setExtraMode(m){extraMode=m==='pct'?'pct':'valor';document.querySelectorAll('#pExtraMode button').forEach(b=>b.classList.toggle('on',b.dataset.xm===extraMode));
+  $('pExtraLbl').textContent='Outros custos por peça ('+(extraMode==='pct'?'% do custo':'R$')+')';$('pExtra').placeholder=extraMode==='pct'?'Ex.: 10':'Ex.: brinde, etiqueta';updatePriceCalc()}
+function unitCost(p){const pr=db.pricing;return (p.cost||0)+(p.pack||0)+extraVal(p)+(p.prepMin||0)/60*(pr.hourly||0)}
 // fração do preço que vai para imposto e taxa do cartão
 const feeRate=()=>((db.pricing.tax||0)+(db.pricing.card||0))/100;
 // margem de lucro sobre o preço de venda (0,35 = 35%)
 function productMargin(p){if(!(p.price>0))return null;return (p.price*(1-feeRate())-unitCost(p))/p.price}
 function suggestedPrice(p,marginPct){const d=1-feeRate()-(marginPct||0)/100;return d>0?round2(unitCost(p)/d):null}
 function readProductForm(){
-  return {cost:toNum($('pCost').value)||0,price:toNum($('pPrice').value)||0,prepMin:toNum($('pPrep').value)||0,pack:toNum($('pPack').value)||0,extra:toNum($('pExtra').value)||0,margin:toNum($('pMargin').value)};
+  return {cost:toNum($('pCost').value)||0,price:toNum($('pPrice').value)||0,prepMin:toNum($('pPrep').value)||0,pack:toNum($('pPack').value)||0,extra:toNum($('pExtra').value)||0,extraMode,margin:toNum($('pMargin').value)};
 }
 function updatePriceCalc(){
   const f=readProductForm(),pr=db.pricing,uc=unitCost(f),m=isNaN(f.margin)?pr.margin:f.margin,sug=suggestedPrice(f,m);
   const cur=productMargin(f),prep=(f.prepMin||0)/60*(pr.hourly||0);
   $('pCalc').innerHTML=`<div class="line"><span>Custo da peça</span><span>${money(f.cost)}</span></div>
   ${f.pack?`<div class="line"><span>Embalagem</span><span>${money(f.pack)}</span></div>`:''}
-  ${f.extra?`<div class="line"><span>Outros custos</span><span>${money(f.extra)}</span></div>`:''}
+  ${f.extra?`<div class="line"><span>Outros custos${f.extraMode==='pct'?` (${fmtPct(f.extra)} do custo)`:''}</span><span>${money(extraVal(f))}</span></div>`:''}
   ${f.prepMin?`<div class="line"><span>Tempo de preparo (${fmtPct(f.prepMin).replace('%','')} min)</span><span>${pr.hourly?money(prep):'<span class="muted">defina sua hora</span>'}</span></div>`:''}
   <div class="line"><b>Custo total</b><b>${money(uc)}</b></div>
   <div class="line"><span>Imposto + taxa do cartão</span><span>${fmtPct((pr.tax||0)+(pr.card||0))} do preço</span></div>
@@ -1322,7 +1328,7 @@ function openProduct(id){
   const p=id?db.products.find(x=>x.id===id):null,pr=db.pricing;
   $('pId').value=p?.id||'';$('productTitle').textContent=p?'Editar peça':'Nova peça';
   $('pName').value=p?.name||'';$('pSku').value=p?.sku||'';$('pCategory').value=p?.category||'Colar';$('pQty').value=p?.qty??1;$('pCost').value=fmtIn(p?.cost??'');$('pPrice').value=fmtIn(p?.price??'');$('pMin').value=p?.min??2;
-  $('pPrep').value=p?.prepMin||'';$('pPack').value=fmtIn(p?p.pack||0:pr.pack||0);$('pExtra').value=fmtIn(p?.extra||0);$('pMargin').value=String(p?.margin??pr.margin).replace('.',',');
+  $('pPrep').value=p?.prepMin||'';$('pPack').value=fmtIn(p?p.pack||0:pr.pack||0);$('pExtra').value=p?.extraMode==='pct'?String(p.extra||0).replace('.',','):fmtIn(p?.extra||0);setExtraMode(p?.extraMode);$('pMargin').value=String(p?.margin??pr.margin).replace('.',',');
   $('pPricingInfo').textContent=`Imposto ${fmtPct(pr.tax)} · taxa do cartão ${fmtPct(pr.card)} · sua hora ${money(pr.hourly)} — ajuste em ⚙ Configurações.`;
   $('pDetails').value=p?.details||'';$('pService').checked=!!p?.service;
   $('pVarRows').innerHTML='';(p?.variants||[]).forEach(addVarRow);$('pHasVar').checked=!!p?.variants?.length;
@@ -1375,7 +1381,7 @@ function saveProduct(){
   const old=db.products.find(x=>x.id===$('pId').value),f=readProductForm();
   // ...old mantém campos que este formulário não mostra
   const p={...(old||{}),id:old?.id||uid(),name,sku:$('pSku').value.trim(),category:$('pCategory').value,qty,cost,price,min:svc?0:Number($('pMin').value)||0,
-    prepMin:f.prepMin,pack:round2(f.pack),extra:round2(f.extra),margin:isNaN(f.margin)?db.pricing.margin:f.margin,createdAt:old?old.createdAt:today()};
+    prepMin:f.prepMin,pack:round2(f.pack),extra:round2(f.extra),extraMode:f.extraMode,margin:isNaN(f.margin)?db.pricing.margin:f.margin,createdAt:old?old.createdAt:today()};
   const det=$('pDetails').value.trim();if(det)p.details=det;else delete p.details;
   if(svc)p.service=true;else delete p.service;
   if(variants)p.variants=variants;else delete p.variants;
@@ -1874,8 +1880,23 @@ function cloudInit(){
   if(cloudOn()&&!demo)cloudPush();
 }
 
+/* ---------- mudança de endereço ----------
+   NEW_HOME vazio = nada aparece. Preenchido, o endereço antigo (github.io) mostra uma faixa
+   explicando como levar os dados (pela nuvem ou backup). Nada é apagado aqui. */
+const NEW_HOME='';
+function renderMove(){
+  const b=$('moveBar');if(!b)return;
+  const old=NEW_HOME&&/github\.io$/.test(location.hostname);
+  b.hidden=!old;if(old)b.innerHTML='📦 O app mudou de endereço <button class="sm" onclick="moveInfo()">Como mudar</button>';
+}
+function moveInfo(){
+  const ok=typeof cloudOn==='function'&&cloudOn()&&!cloud.dirty;
+  const passo1=ok?'1. ✅ Seus dados já estão salvos na nuvem.':'1. Aqui, em Configurações > Nuvem, entre na sua conta e espere aparecer "✅ Tudo salvo" (ou toque em "Baixar backup").';
+  if(confirm('O app agora fica em:\n'+NEW_HOME+'\n\n'+passo1+'\n2. No novo endereço, entre na mesma conta da nuvem e toque em "OK" para trazer os dados (ou use "Restaurar backup").\n3. Instale o novo na tela inicial. Só apague o ícone antigo depois de conferir que está tudo lá.\n\nNada é apagado deste aparelho.\n\nAbrir o novo endereço agora?'))location.href=NEW_HOME;
+}
+
 /* ---------- atualização do app ---------- */
-const APP_VERSION='2026.12.12-3';
+const APP_VERSION='2026.12.13-1';
 $('appVersion').textContent=APP_VERSION;
 // Busca a versão nova no servidor, limpa o cache do app e recarrega (os dados ficam no localStorage, não são afetados)
 async function updateApp(){
