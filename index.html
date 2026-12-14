@@ -9,8 +9,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="description" content="Gestão de estoque, pedidos, clientes, recebimentos e resultado da AHAVA Semijoias.">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <title>AHAVA Semijoias</title>
   <script>try{const t=localStorage.getItem('ahava_theme');if(t)document.documentElement.dataset.theme=t;const c=localStorage.getItem('ahava_accent');if(c)document.documentElement.dataset.accent=c;localStorage.removeItem('ahava_darkbg')}catch(e){}</script>
   <style>
@@ -1912,7 +1912,7 @@ function moveInfo(){
 }
 
 /* ---------- atualização do app ---------- */
-const APP_VERSION='2026.12.14-3';
+const APP_VERSION='2026.12.14-4';
 $('appVersion').textContent=APP_VERSION;
 // Busca a versão nova no servidor, limpa o cache do app e recarrega (os dados ficam no localStorage, não são afetados)
 async function updateApp(){
