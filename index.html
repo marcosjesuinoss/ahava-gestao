@@ -488,6 +488,7 @@
   <div class="formgrid">
     <div class="field"><label>Forma de pagamento</label><select id="oMethod" onchange="onMethodChange()"></select></div>
     <div class="field"><label>Parcelas</label><select id="oInstN" onchange="updateOrderTotals()"></select></div>
+    <div class="field full" id="oCardBox" hidden><label>Taxa da maquininha (%)</label><input id="oCardPct" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex.: 4,99" oninput="cardAuto=false;updateOrderTotals()"></div>
     <div class="field full"><label id="oDueLbl">Vencimento</label><input id="oFirstDue" type="date"></div>
   </div>
   <label class="check"><input type="checkbox" id="oPaidFirst" onchange="updateOrderTotals()"> <span id="oPaidFirstLbl">Pagamento já recebido</span></label>
@@ -736,7 +737,7 @@ const custName=o=>custOf(o)?.name||'Cliente avulsa';
 const orderSubtotal=o=>sum(o.items,i=>i.qty*i.price);
 const orderTotal=o=>round2(Math.max(0,orderSubtotal(o)-(o.discount||0)));
 const orderCogs=o=>sum(o.items,i=>i.qty*(i.cost||0));
-const orderExtra=o=>(o.fees||0)+(o.pack||0)+(o.ship||0)+(o.other||0);
+const orderExtra=o=>(o.cardFee||0)+(o.fees||0)+(o.pack||0)+(o.ship||0)+(o.other||0);
 const orderProfit=o=>orderTotal(o)-orderCogs(o)-orderExtra(o);
 const openSum=o=>round2(sum(o.installments.filter(i=>!i.paidAt),'value'));
 const allInsts=()=>db.orders.filter(isActive).flatMap(o=>o.installments.map(i=>({...i,o})));
@@ -898,9 +899,20 @@ function readItems(){
   });
 }
 function readOrderForm(){
-  return {items:readItems(),discount:round2($('oDiscount').value),fees:round2($('oFees').value),pack:round2($('oPack').value),ship:round2($('oShip').value),other:round2($('oOther').value)};
+  return {items:readItems(),discount:round2($('oDiscount').value),cardPct:numOk($('oCardPct').value)?toNum($('oCardPct').value):0,fees:round2($('oFees').value),pack:round2($('oPack').value),ship:round2($('oShip').value),other:round2($('oOther').value)};
+}
+/* Taxa da maquininha: % sobre o total do pedido, guardada no pedido (cardPct) junto com o valor (cardFee).
+   Ao escolher cartão, sugere a taxa de Configurações; o campo aparece para cartão ou quando já tem taxa. */
+let cardAuto=false;
+const isCard=m=>/cart[aã]o/i.test(m||'');
+function syncCardBox(){
+  const card=isCard($('oMethod').value),pct=toNum($('oCardPct').value)||0;
+  if(card&&!pct&&db.pricing.card>0){$('oCardPct').value=fmtPctIn(db.pricing.card);cardAuto=true}
+  if(!card&&cardAuto){$('oCardPct').value='';cardAuto=false}
+  $('oCardBox').hidden=!card&&!(toNum($('oCardPct').value)>0);
 }
 function onMethodChange(){
+  syncCardBox();
   if(!$('oInstN').disabled&&$('oInstN').value==='1')$('oPaidFirst').checked=true;
   updateOrderTotals();
 }
@@ -920,9 +932,10 @@ function syncDiscount(){
 function updateOrderTotals(){
   syncDiscount();
   const f=readOrderForm(),tmp={...f},tot=orderTotal(tmp),n=Number($('oInstN').value)||1;
+  tmp.cardFee=round2(tot*(f.cardPct||0)/100);
   $('oDueLbl').textContent=n>1?'Vencimento da 1ª parcela':'Vencimento';
   $('oPaidFirstLbl').textContent=n>1?'1ª parcela (entrada) já recebida':'Pagamento já recebido';
-  $('oTotals').innerHTML=`<div class="line"><span>Subtotal</span><span>${money(orderSubtotal(tmp))}</span></div>${tmp.discount?`<div class="line"><span>Desconto</span><span>- ${money(tmp.discount)}</span></div>`:''}<div class="line"><b>Total</b><b>${money(tot)}</b></div>${n>1&&!$('oInstN').disabled?`<div class="line"><span>Parcelas</span><span>${n}x de ${money(tot/n)}</span></div>`:''}<div class="line" style="border:0"><span class="muted">Lucro estimado</span><span class="muted">${money(orderProfit(tmp))}</span></div>`;
+  $('oTotals').innerHTML=`<div class="line"><span>Subtotal</span><span>${money(orderSubtotal(tmp))}</span></div>${tmp.discount?`<div class="line"><span>Desconto</span><span>- ${money(tmp.discount)}</span></div>`:''}<div class="line"><b>Total</b><b>${money(tot)}</b></div>${tmp.cardFee?`<div class="line"><span class="muted">Taxa da maquininha (${fmtPct(f.cardPct)})</span><span class="muted">- ${money(tmp.cardFee)}</span></div><div class="line"><span class="muted">Você recebe</span><span class="muted">${money(tot-tmp.cardFee)}</span></div>`:''}${n>1&&!$('oInstN').disabled?`<div class="line"><span>Parcelas</span><span>${n}x de ${money(tot/n)}</span></div>`:''}<div class="line" style="border:0"><span class="muted">Lucro estimado</span><span class="muted">${money(orderProfit(tmp))}</span></div>`;
 }
 function toggleNewCust(){const b=$('oNewCustBox');b.hidden=!b.hidden;if(!b.hidden)$('oNewName').focus()}
 function openOrder(id){
@@ -937,6 +950,7 @@ function openOrder(id){
   $('oChannel').innerHTML=opts(CHANNELS,o?.channel||CHANNELS[0]);
   $('oItems').innerHTML='';(o?o.items:[null]).forEach(addItemRow);
   ['Discount','Fees','Pack','Ship','Other'].forEach(k=>$('o'+k).value=fmtIn(o?.[k.toLowerCase()]||0));
+  $('oCardPct').value=fmtPctIn(o?.cardPct||0);cardAuto=false;
   discMode=o?.discountPct?'pct':'val';$('oDiscPct').value=fmtPctIn(o?.discountPct||0);
   const methods=o&&!METHODS.includes(o.payMethod)?[...METHODS,o.payMethod]:METHODS;
   $('oMethod').innerHTML=opts(methods,o?.payMethod||'PIX');
@@ -948,7 +962,7 @@ function openOrder(id){
   ['oInstN','oFirstDue','oPaidFirst'].forEach(k=>$(k).disabled=hasPaid);
   $('oPayLock').hidden=!hasPaid;
   $('oNotes').value=o?.notes||'';
-  updateOrderTotals();openModal('orderModal');
+  syncCardBox();updateOrderTotals();openModal('orderModal');
 }
 function splitValue(total,n){const base=Math.floor(total/n*100)/100;return Array.from({length:n},(_,i)=>i===n-1?round2(total-base*(n-1)):base)}
 function genInstallments(total,n,firstDue,method,paidFirst,date){
@@ -997,6 +1011,7 @@ function saveOrder(){
   const pct=toNum($('oDiscPct').value);
   if(discMode==='pct'&&f.discount>0&&pct>0)o.discountPct=pct;else delete o.discountPct;
   const tot=orderTotal(o);
+  if(o.cardPct>0)o.cardFee=round2(tot*o.cardPct/100);else{delete o.cardPct;delete o.cardFee}
   if(old&&old.installments.some(i=>i.paidAt)){const r=rebalance({...old,payMethod:o.payMethod},tot);if(!r)return;o.installments=r}
   else o.installments=genInstallments(tot,Number($('oInstN').value)||1,$('oFirstDue').value||o.date,o.payMethod,$('oPaidFirst').checked,o.date);
   if(!applyStock(old,o))return;
@@ -1897,7 +1912,7 @@ function moveInfo(){
 }
 
 /* ---------- atualização do app ---------- */
-const APP_VERSION='2026.12.14-2';
+const APP_VERSION='2026.12.14-3';
 $('appVersion').textContent=APP_VERSION;
 // Busca a versão nova no servidor, limpa o cache do app e recarrega (os dados ficam no localStorage, não são afetados)
 async function updateApp(){
