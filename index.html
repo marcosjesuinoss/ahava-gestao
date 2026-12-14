@@ -126,6 +126,7 @@
     .muted{color:var(--muted);font-size:13px}.empty{text-align:center;padding:24px;color:var(--muted);font-size:14px}
     .notice{background:var(--goldsoft);border:1px solid var(--line);color:var(--ink);padding:12px 14px;border-radius:14px;font-size:13px;margin-top:14px}
     .actions{display:flex;gap:6px}.actions button{padding:7px 9px;font-size:12px}
+    #pExtraMode{align-self:stretch}#pExtraMode button{min-width:44px;font-size:21px;font-weight:700;padding:6px 8px}
     .seg{display:flex;background:var(--soft);border-radius:14px;padding:4px;gap:4px;margin-bottom:14px}
     .seg button{flex:1;background:none;box-shadow:none;color:var(--muted);padding:9px 6px;font-size:14px;border-radius:11px}.seg button.on{background:var(--card);color:var(--accent);box-shadow:0 2px 8px rgba(0,0,0,.07)}
     .list{display:flex;flex-direction:column;gap:10px}
@@ -1896,7 +1897,7 @@ function moveInfo(){
 }
 
 /* ---------- atualização do app ---------- */
-const APP_VERSION='2026.12.13-1';
+const APP_VERSION='2026.12.14-1';
 $('appVersion').textContent=APP_VERSION;
 // Busca a versão nova no servidor, limpa o cache do app e recarrega (os dados ficam no localStorage, não são afetados)
 async function updateApp(){
