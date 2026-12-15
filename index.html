@@ -214,9 +214,24 @@
     .toast{position:fixed;left:50%;top:calc(20px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none}.toast.on{opacity:1}
     footer{font-size:11px;color:var(--muted);text-align:center;margin:22px 0}
     @media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.charts{grid-template-columns:1fr}.formgrid{grid-template-columns:1fr}.field.full{grid-column:auto}}
+  /* Abertura animada (some sozinha só com CSS; toque pula) */
+  #splash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 42%,#073528 0%,#001c15 70%);animation:splOut .45s ease 1.9s forwards;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  #splash.out{animation:none;opacity:0;pointer-events:none;transition:opacity .3s ease}
+  #splash .spl-a{position:relative;width:min(62vw,300px);aspect-ratio:655/580;opacity:0;transform:scale(.86);animation:splPop .9s cubic-bezier(.2,.8,.2,1) .1s forwards}
+  #splash .spl-a img{width:100%;height:100%;display:block;filter:drop-shadow(0 6px 18px rgba(0,0,0,.45))}
+  #splash .spl-shine{position:absolute;inset:0;-webkit-mask:url(splash-a.png) center/100% 100% no-repeat;mask:url(splash-a.png) center/100% 100% no-repeat;background:linear-gradient(105deg,transparent 35%,rgba(255,248,220,.95) 50%,transparent 65%) no-repeat;background-size:250% 100%;background-position:150% 0;animation:splSweep .9s ease-in-out .75s forwards}
+  #splash .spl-name{margin-top:22px;font-family:"Didot","Bodoni 72",Georgia,serif;font-size:clamp(30px,10vw,44px);letter-spacing:.32em;padding-left:.32em;background:linear-gradient(180deg,#f6e2a8,#c9973f);-webkit-background-clip:text;background-clip:text;color:transparent;opacity:0;transform:translateY(8px);animation:splUp .6s ease .55s forwards}
+  #splash .spl-sub{margin-top:8px;color:#c9a35c;font-size:12px;letter-spacing:.45em;padding-left:.45em;opacity:0;animation:splUp .6s ease .75s forwards}
+  @keyframes splPop{to{opacity:1;transform:scale(1)}}
+  @keyframes splUp{to{opacity:1;transform:none}}
+  @keyframes splSweep{to{background-position:-50% 0}}
+  @keyframes splOut{to{opacity:0;visibility:hidden;pointer-events:none}}
+  @media (prefers-reduced-motion:reduce){#splash{animation-delay:.8s}#splash .spl-a,#splash .spl-name,#splash .spl-sub{animation:splUp .3s forwards;transform:none}#splash .spl-shine{display:none}}
   </style>
 </head>
 <body>
+<div id="splash" aria-hidden="true" onclick="this.classList.add('out');setTimeout(()=>this.remove(),320)" onanimationend="if(event.animationName==='splOut')this.remove()"><div class="spl-a"><img src="splash-a.png" alt=""><div class="spl-shine"></div></div><div class="spl-name">AHAVA</div><div class="spl-sub">SEMIJOIAS</div></div>
+<script>setTimeout(function(){var s=document.getElementById('splash');if(s)s.remove()},2600)</script>
 <header><div class="head"><div><div class="brand">AHAVA</div><div class="sub">Semijoias · Gestão</div></div><div class="row nowrap" style="gap:12px"><div class="hdate" id="todayLbl"></div><button class="hbtn" onclick="go('config')" aria-label="Configurações" title="Configurações"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div></div></header>
 <div class="updbar" id="moveBar" hidden></div>
 <div class="updbar" id="updBar" hidden>Nova versão disponível <button class="sm" onclick="updateApp()">Atualizar agora</button></div>
@@ -1912,7 +1927,7 @@ function moveInfo(){
 }
 
 /* ---------- atualização do app ---------- */
-const APP_VERSION='2026.12.14-4';
+const APP_VERSION='2026.12.14-5';
 $('appVersion').textContent=APP_VERSION;
 // Busca a versão nova no servidor, limpa o cache do app e recarrega (os dados ficam no localStorage, não são afetados)
 async function updateApp(){
