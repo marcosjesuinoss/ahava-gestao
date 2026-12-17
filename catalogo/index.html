@@ -37,6 +37,12 @@ main{padding:14px 12px 40px}
 .card{background:var(--card);border-radius:16px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.06),0 6px 18px rgba(13,58,42,.06);display:flex;flex-direction:column}
 .ph{position:relative;aspect-ratio:1;background:linear-gradient(135deg,#0b3326,#00241b);display:flex;align-items:center;justify-content:center;overflow:hidden}
 .ph img.foto{width:100%;height:100%;object-fit:cover}
+.slides{display:flex;width:100%;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;cursor:pointer}
+.slides::-webkit-scrollbar{display:none}
+.slides img.foto{flex:0 0 100%;scroll-snap-align:center}
+.dots{position:absolute;left:10px;bottom:13px;display:flex;gap:5px;pointer-events:none}
+.dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.5);box-shadow:0 0 2px rgba(0,0,0,.4)}
+.dots i.on{background:#fff}
 .ph img.semfoto{width:46%;opacity:.55}
 .tag{position:absolute;left:8px;top:8px;font-size:11px;font-weight:700;padding:4px 8px;border-radius:999px;letter-spacing:.02em}
 .tag.off{background:var(--red);color:#fff}
@@ -104,11 +110,12 @@ function card(p){
   const vars=(p.variacoes||[]);
   const minVar=vars.filter(v=>v.preco!=null&&v.status!=='esgotado').map(v=>Number(v.preco_promo??v.preco));
   const preco=promo?p.preco_promo:p.preco;
+  const fotos=Array.isArray(p.fotos)&&p.fotos.length?p.fotos:p.foto?[p.foto]:[];
   const msg=p.status==='esgotado'
     ?`Olá! Vi no catálogo a peça "${p.nome}", que está esgotada. Pode me avisar quando chegar?`
     :`Olá! Tenho interesse nesta peça do catálogo: "${p.nome}" (${money(preco)}).`;
   return `<article class="card${p.status==='esgotado'?' esg':''}">
-    <div class="ph">${p.foto?`<img class="foto" loading="lazy" src="${esc(p.foto)}" alt="${esc(p.nome)}">`:'<img class="semfoto" src="logo-a.png" alt="">'}
+    <div class="ph">${fotos.length?`<div class="slides"${fotos.length>1?' onscroll="dot(this)" onclick="nextFoto(this)"':''}>${fotos.map((f,i)=>`<img class="foto" loading="lazy" src="${esc(f)}" alt="${esc(p.nome)}${i?` (foto ${i+1})`:''}">`).join('')}</div>${fotos.length>1?`<div class="dots">${fotos.map((f,i)=>`<i${i?'':' class="on"'}></i>`).join('')}</div>`:''}`:'<img class="semfoto" src="logo-a.png" alt="">'}
       ${promo&&p.status!=='esgotado'?`<span class="tag off">−${off}%</span>`:''}
       <span class="st ${p.status}">${ST[p.status]||''}</span></div>
     <div class="info">
@@ -121,6 +128,9 @@ function card(p){
       <a class="btn${p.status==='esgotado'?' alt':''}" href="${wa(msg)}" target="_blank" rel="noopener">${p.status==='esgotado'?'Avise-me quando chegar':'Quero esta peça'}</a>
     </div></article>`;
 }
+// várias fotos: arrastar para o lado ou tocar passa para a próxima
+function dot(el){const n=Math.round(el.scrollLeft/el.clientWidth);[...el.parentNode.querySelectorAll('.dots i')].forEach((d,i)=>d.classList.toggle('on',i===n))}
+function nextFoto(el){const n=Math.round(el.scrollLeft/el.clientWidth)+1;el.scrollTo({left:(n>=el.children.length?0:n)*el.clientWidth,behavior:'smooth'})}
 function render(){
   const q=$('q').value.trim().toLowerCase();
   const list=items.filter(p=>(cat==='Todas'||(cat==='Promoções'?p.preco_promo!=null&&p.status!=='esgotado':p.categoria===cat))&&(!q||(p.nome+' '+(p.detalhes||'')+' '+(p.categoria||'')+' '+(p.variacoes||[]).map(v=>v.nome).join(' ')).toLowerCase().includes(q)));

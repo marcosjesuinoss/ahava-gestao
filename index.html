@@ -152,6 +152,12 @@
     .photoedit{display:flex;align-items:center;gap:14px;margin:4px 0 14px}
     .pphoto{width:84px;height:84px;border-radius:20px;background:var(--soft);display:grid;place-items:center;overflow:hidden;flex:none;color:var(--muted);font-size:26px;border:1px dashed var(--line)}
     .pphoto img{width:100%;height:100%;object-fit:cover}
+    .pgal{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
+    .pph{position:relative;width:76px;height:76px;border-radius:18px;overflow:hidden;background:var(--soft);flex:none;display:grid;place-items:center;color:var(--muted);font-size:26px;border:1px dashed var(--line)}
+    .pph img{width:100%;height:100%;object-fit:cover;cursor:pointer}
+    .pph b{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);color:#fff;font-size:10px;text-align:center;padding:2px 0;font-weight:600}
+    .pph button{position:absolute;top:3px;right:3px;width:22px;height:22px;padding:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:11px;box-shadow:none}
+    .pthumbs{display:flex;gap:8px;overflow-x:auto;margin-top:10px}.pthumbs img{width:56px;height:56px;border-radius:12px;object-fit:cover;flex:none;opacity:.55;cursor:pointer;border:2px solid transparent}.pthumbs img.on{opacity:1;border-color:var(--accent)}
     #photoModal{z-index:20}
     .photoview{width:100%;max-height:70vh;object-fit:contain;border-radius:16px;margin-top:8px;background:var(--soft)}
     .totals{background:var(--soft);border-radius:14px;padding:12px 14px;margin-top:12px;font-size:14px}
@@ -411,12 +417,10 @@
 <div class="modal" id="productModal"><div class="modalbox">
   <button class="close" onclick="closeModal('productModal')">Fechar</button><h2 id="productTitle">Nova peça</h2>
   <input type="hidden" id="pId">
-  <div class="photoedit">
-    <div class="pphoto" id="pPhotoBox"></div>
-    <div class="row" style="gap:6px">
-      <label class="btn secondary sm" style="margin:0"><span id="pPhotoBtn">📷 Adicionar foto</span><input type="file" accept="image/*" id="pPhotoFile" style="display:none" onchange="pickPhoto(event)"></label>
-      <button class="secondary sm" type="button" id="pPhotoDel" onclick="pendingPhoto=null;showPhotoEdit()">Remover</button>
-    </div>
+  <div class="pgal" id="pPhotoBox"></div>
+  <div class="row" style="gap:8px;align-items:center;margin-bottom:14px">
+    <label class="btn secondary sm" style="margin:0" id="pPhotoAdd"><span id="pPhotoBtn">📷 Adicionar fotos</span><input type="file" accept="image/*" multiple id="pPhotoFile" style="display:none" onchange="pickPhoto(event)"></label>
+    <span class="muted" id="pPhotoHint" style="font-size:12px"></span>
   </div>
   <label class="check"><input type="checkbox" id="pService" onchange="toggleService()"> É um serviço (personalização, restauração…) — não usa estoque</label>
   <div class="formgrid">
@@ -475,6 +479,7 @@
 <div class="modal" id="photoModal"><div class="modalbox">
   <button class="close" onclick="closeModal('photoModal')">Fechar</button><h2 id="photoTitle"></h2>
   <img class="photoview" id="photoBig" alt="">
+  <div class="pthumbs" id="photoThumbs"></div>
 </div></div>
 
 <!-- Pedido (criar/editar) -->
@@ -684,8 +689,16 @@ function persist(){
    uma foto com problema nunca afeta pedidos, clientes ou estoque. Chave = id da peça
    (no modo teste, com o prefixo "teste:", para nunca misturar com as fotos reais). */
 const PHOTO_DB='ahava_fotos';
-let photos={},photoDbP=null,pendingPhoto; // pendingPhoto: undefined = sem mudança, null = remover, texto = nova foto
+let photos={},photoDbP=null,pendingPhoto; // pendingPhoto: undefined = sem mudança; lista = novas fotos da peça
 const photoKey=id=>(demo?'teste:':'')+id;
+/* Até 5 fotos por peça. A 1ª (a capa) continua na chave = id da peça, como sempre foi;
+   as outras ficam em "id~2" … "id~5". Assim as fotos antigas valem sem mudar nada. */
+const PHOTO_MAX=5,photoSlot=(id,i)=>i?`${id}~${i+1}`:id;
+function photoKeys(id){const k=[];for(let i=0;i<PHOTO_MAX;i++)if(photos[photoSlot(id,i)])k.push(photoSlot(id,i));return k}
+const photoList=id=>photoKeys(id).map(k=>photos[k]);
+async function setPhotos(id,list){
+  for(let i=0;i<PHOTO_MAX;i++){const k=photoSlot(id,i),v=list[i]||null;if((photos[k]||null)!==v)await setPhoto(k,v)}
+}
 function photoDb(){
   if(!photoDbP)photoDbP=new Promise((ok,no)=>{
     if(!window.indexedDB)return no(new Error('sem IndexedDB'));
@@ -734,19 +747,29 @@ function thumb(id,cls='',big){
   return src?`<img class="thumb ${cls}" src="${src}" alt=""${big?` onclick="event.stopPropagation();showPhoto('${id}')"`:''}>`:`<span class="thumb ${cls}">💎</span>`;
 }
 function showPhoto(id){
-  const p=db.products.find(x=>x.id===id);if(!photos[id])return;
-  $('photoTitle').textContent=p?.name||'';$('photoBig').src=photos[id];openModal('photoModal');
+  const p=db.products.find(x=>x.id===id),l=photoList(id);if(!l.length)return;
+  $('photoTitle').textContent=p?.name||'';$('photoBig').src=l[0];
+  $('photoThumbs').innerHTML=l.length>1?l.map((s,i)=>`<img src="${s}" alt="" class="${i?'':'on'}" onclick="photoPick(this)">`).join(''):'';
+  openModal('photoModal');
 }
+function photoPick(el){$('photoBig').src=el.src;[...el.parentNode.children].forEach(x=>x.classList.toggle('on',x===el))}
+const curPhotos=()=>pendingPhoto===undefined?photoList($('pId').value):pendingPhoto;
 function showPhotoEdit(){
-  const id=$('pId').value,src=pendingPhoto===undefined?photos[id]:pendingPhoto;
-  $('pPhotoBox').innerHTML=src?`<img src="${src}" alt="">`:'💎';
-  $('pPhotoBtn').textContent=src?'📷 Trocar foto':'📷 Adicionar foto';
-  $('pPhotoDel').hidden=!src;
+  const l=curPhotos();
+  $('pPhotoBox').innerHTML=l.length?l.map((s,i)=>`<div class="pph"><img src="${s}" alt="" onclick="photoFirst(${i})">${i?'':'<b>Capa</b>'}<button type="button" title="Remover foto" onclick="photoDel(${i})">✕</button></div>`).join(''):'<div class="pph">💎</div>';
+  $('pPhotoAdd').hidden=l.length>=PHOTO_MAX;
+  $('pPhotoBtn').textContent=l.length?'📷 Mais fotos':'📷 Adicionar fotos';
+  $('pPhotoHint').textContent=l.length>1?`${l.length} de ${PHOTO_MAX} · toque numa foto para ela virar a capa`:`Até ${PHOTO_MAX} fotos por peça`;
 }
+function photoDel(i){const l=[...curPhotos()];l.splice(i,1);pendingPhoto=l;showPhotoEdit()}
+function photoFirst(i){if(!i)return;const l=[...curPhotos()];l.unshift(l.splice(i,1)[0]);pendingPhoto=l;showPhotoEdit()}
 async function pickPhoto(e){
-  const f=e.target.files[0];e.target.value='';if(!f)return;
-  try{pendingPhoto=await shrinkImage(f);showPhotoEdit()}
-  catch(err){alert('Não foi possível abrir essa imagem. Tente outra foto.')}
+  const fs=[...e.target.files];e.target.value='';if(!fs.length)return;
+  const l=[...curPhotos()],room=Math.max(0,PHOTO_MAX-l.length);let bad=0;
+  for(const f of fs.slice(0,room)){try{l.push(await shrinkImage(f))}catch(err){bad++}}
+  pendingPhoto=l;showPhotoEdit();
+  if(bad)alert(bad>1?'Algumas imagens não puderam ser abertas. Tente outras fotos.':'Não foi possível abrir uma das imagens. Tente outra foto.');
+  else if(fs.length>room)alert(`Cada peça aceita até ${PHOTO_MAX} fotos. Entraram só as primeiras ${room}.`);
 }
 
 function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),1800)}
@@ -1461,11 +1484,11 @@ function saveProduct(){
   if(old)db.products[db.products.indexOf(old)]=p;else db.products.push(p);
   const ph=pendingPhoto;pendingPhoto=undefined;
   closeModal('productModal');persist();toast('Peça salva');
-  if(ph!==undefined)setPhoto(p.id,ph).then(()=>renderAll(),()=>alert('A peça foi salva, mas não foi possível guardar a foto neste aparelho.'));
+  if(ph!==undefined)setPhotos(p.id,ph).then(()=>renderAll(),()=>alert('A peça foi salva, mas não foi possível guardar as fotos neste aparelho.'));
 }
 function deleteProduct(id){
   if(db.orders.some(o=>o.items.some(i=>i.productId===id))){alert('Esta peça já aparece em pedidos. Para preservar o histórico, ela não pode ser excluída — deixe a quantidade em 0.');return}
-  if(confirm('Excluir esta peça do estoque?')){db.products=db.products.filter(p=>p.id!==id);persist();if(photos[id])setPhoto(id,null).catch(()=>{})}
+  if(confirm('Excluir esta peça do estoque?')){db.products=db.products.filter(p=>p.id!==id);persist();if(photoKeys(id).length)setPhotos(id,[]).catch(()=>{})}
 }
 
 /* ---------- clientes ---------- */
@@ -1813,11 +1836,12 @@ async function cloudPush(){
 // envia ao catálogo público só as peças marcadas "Mostrar no site"; erro aqui não atrapalha o backup
 let vitChecked=false;
 function vitRow(p){
-  const pp=promoPrice(p),pct=p.promoMode==='pct'&&pp?Number(p.promo):0,ph=photos[p.id];
+  const pp=promoPrice(p),pct=p.promoMode==='pct'&&pp?Number(p.promo):0,ks=photoKeys(p.id);
   return {user_id:cloud.uid,id:p.id,nome:p.name,categoria:p.category||null,detalhes:p.details||null,preco:round2(p.price),preco_promo:pp,status:siteStatus(p),
     variacoes:(p.variants||[]).map(v=>({nome:v.name,status:vitStatus(v.qty,p.min),...(v.price!=null?{preco:v.price,...(pct?{preco_promo:round2(v.price*(1-pct/100))}:{})}:{})})),
-    foto:ph?`${CLOUD_URL}/storage/v1/object/public/vitrine/${cloud.uid}/${p.id}.jpg?v=${ph.length}`:null,criado_em:p.createdAt||null};
+    foto:ks.length?vitUrl(ks[0]):null,fotos:ks.length>1?ks.map(vitUrl):null,criado_em:p.createdAt||null};
 }
+const vitFile=k=>`${cloud.uid}/${k.replace('~','-')}.jpg`,vitUrl=k=>`${CLOUD_URL}/storage/v1/object/public/vitrine/${vitFile(k)}?v=${photos[k].length}`;
 async function vitStorage(method,path,body,type){
   const t=await cloudToken();
   const res=await fetch(CLOUD_URL+'/storage/v1/object/'+path,{method,headers:{apikey:CLOUD_KEY,Authorization:'Bearer '+t,'x-upsert':'true',...(type?{'Content-Type':type}:{})},body});
@@ -1828,10 +1852,9 @@ async function vitrinePush(){
     const sent=cloud.vit||{},sentF=cloud.vitF||{},save=()=>{cloud.vit=sent;cloud.vitF=sentF;cloudSave()};
     if(!vitChecked){const cur=await cloudApi('vitrine?select=id');(cur||[]).forEach(r=>{if(!(r.id in sent))sent[r.id]='?'});vitChecked=true}
     const want=db.products.filter(p=>p.site&&p.name&&p.price>0);
-    for(const p of want){
-      const ph=photos[p.id],path=`vitrine/${cloud.uid}/${p.id}.jpg`;
-      if(ph&&sentF[p.id]!==ph.length){const b=await (await fetch(ph)).blob();await vitStorage('POST',path,b,b.type||'image/jpeg');sentF[p.id]=ph.length;save()}
-      if(!ph&&sentF[p.id]){await vitStorage('DELETE','vitrine',JSON.stringify({prefixes:[`${cloud.uid}/${p.id}.jpg`]}),'application/json');delete sentF[p.id];save()}
+    for(const p of want)for(const k of photoKeys(p.id)){
+      const ph=photos[k];
+      if(sentF[k]!==ph.length){const b=await (await fetch(ph)).blob();await vitStorage('POST','vitrine/'+vitFile(k),b,b.type||'image/jpeg');sentF[k]=ph.length;save()}
     }
     const rows=want.map(vitRow),changed=rows.filter(r=>sent[r.id]!==JSON.stringify(r));
     for(let i=0;i<changed.length;i+=50){
@@ -1841,10 +1864,11 @@ async function vitrinePush(){
     }
     const keep=new Set(rows.map(r=>r.id));
     for(const id of Object.keys(sent).filter(id=>!keep.has(id))){
-      await cloudApi('vitrine?id=eq.'+encodeURIComponent(id),{method:'DELETE'});delete sent[id];
-      if(sentF[id]){await vitStorage('DELETE','vitrine',JSON.stringify({prefixes:[`${cloud.uid}/${id}.jpg`]}),'application/json').catch(()=>{});delete sentF[id]}
-      save();
+      await cloudApi('vitrine?id=eq.'+encodeURIComponent(id),{method:'DELETE'});delete sent[id];save();
     }
+    // fotos que saíram (removidas da peça, ou peça fora do site): apaga do catálogo
+    const wantIds=new Set(want.map(p=>p.id)),oldF=Object.keys(sentF).filter(k=>!wantIds.has(k.split('~')[0])||!photos[k]);
+    if(oldF.length){await vitStorage('DELETE','vitrine',JSON.stringify({prefixes:oldF.map(vitFile)}),'application/json');oldF.forEach(k=>delete sentF[k]);save()}
     delete cloud.vitErr;cloudSave();
   }catch(e){cloud.vitErr=String(e.message||e);cloudSave()}
 }
@@ -2009,7 +2033,7 @@ function moveInfo(){
 }
 
 /* ---------- atualização do app ---------- */
-const APP_VERSION='2026.12.16-1';
+const APP_VERSION='2026.12.17-1';
 $('appVersion').textContent=APP_VERSION;
 // Busca a versão nova no servidor, limpa o cache do app e recarrega (os dados ficam no localStorage, não são afetados)
 async function updateApp(){
