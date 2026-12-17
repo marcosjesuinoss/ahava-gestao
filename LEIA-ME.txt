@@ -80,6 +80,13 @@ DADOS E PRIVACIDADE
   dados, fotos e historico (1 cópia por dia, 30 dias), cada conta só vê os
   próprios dados. Projeto grátis pausa após 7 dias sem uso: reative no painel.
 - Sem entrar na nuvem, nada sai do aparelho.
+- Catálogo online: https://ahava-catalogo.pages.dev/ (pasta catalogo/).
+  Na peça, marque "Mostrar no site" e, se quiser, um desconto em R$ (preço
+  promocional) ou em %. Com a nuvem ligada, o app publica sozinho na tabela
+  pública "vitrine" (e fotos no bucket "vitrine"): só nome, foto, categoria,
+  detalhes, preço, promoção e situação (Disponível / Últimas peças, quando o
+  estoque chega no mínimo / Esgotado). Custo, clientes e pedidos nunca vão.
+  O cliente pede pelo botão do WhatsApp.
 - Use Configurações > Baixar backup com frequência.
 - Para trocar de aparelho, restaure o arquivo JSON de backup.
 - Backups da versão anterior (só "vendas") são convertidos automaticamente:

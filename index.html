@@ -126,7 +126,7 @@
     .muted{color:var(--muted);font-size:13px}.empty{text-align:center;padding:24px;color:var(--muted);font-size:14px}
     .notice{background:var(--goldsoft);border:1px solid var(--line);color:var(--ink);padding:12px 14px;border-radius:14px;font-size:13px;margin-top:14px}
     .actions{display:flex;gap:6px}.actions button{padding:7px 9px;font-size:12px}
-    #pExtraMode{align-self:stretch}#pExtraMode button{min-width:44px;font-size:15px;font-weight:600;padding:6px 8px}
+    #pExtraMode,#pPromoMode{align-self:stretch}#pExtraMode button,#pPromoMode button{min-width:44px;font-size:15px;font-weight:600;padding:6px 8px}
     .seg{display:flex;background:var(--soft);border-radius:14px;padding:4px;gap:4px;margin-bottom:14px}
     .seg button{flex:1;background:none;box-shadow:none;color:var(--muted);padding:9px 6px;font-size:14px;border-radius:11px}.seg button.on{background:var(--card);color:var(--accent);box-shadow:0 2px 8px rgba(0,0,0,.07)}
     .list{display:flex;flex-direction:column;gap:10px}
@@ -428,6 +428,13 @@
     <div class="field"><label>Preço de venda (R$) *</label><input id="pPrice" type="text" inputmode="decimal" autocomplete="off" oninput="updatePriceCalc()"></div>
     <div class="field" id="pMinBox"><label id="pMinLbl">Estoque mínimo</label><input id="pMin" type="number" inputmode="numeric" min="0" step="1" value="2"></div>
     <div class="field full"><label>Detalhes</label><input id="pDetails" maxlength="200" autocomplete="off" placeholder="Ex.: contas 6mm, sem nome"></div>
+  </div>
+  <div class="card" id="pSiteBox" style="margin-top:12px">
+    <label class="check" style="margin:0"><input type="checkbox" id="pSite" onchange="updateSiteBox()"> 🌐 Mostrar no site (catálogo)</label>
+    <div id="pSiteMore" hidden>
+      <div class="field" style="margin-top:10px"><label id="pPromoLbl">Preço promocional (R$)</label><div class="row nowrap" style="gap:8px"><input id="pPromo" type="text" inputmode="decimal" autocomplete="off" placeholder="Vazio = sem desconto" oninput="updateSiteBox()" style="flex:1;min-width:0"><div class="seg" id="pPromoMode" style="margin:0;flex:none"><button type="button" data-pm="valor" class="on" onclick="setPromoMode('valor')">R$</button><button type="button" data-pm="pct" onclick="setPromoMode('pct')">%</button></div></div></div>
+      <div class="muted" id="pSiteInfo" style="margin-top:8px"></div>
+    </div>
   </div>
   <div id="pVarWrap">
     <label class="check"><input type="checkbox" id="pHasVar" onchange="toggleVariants()"> Esta peça tem variações (cores, tamanhos…)</label>
@@ -1314,6 +1321,33 @@ const extraVal=p=>p.extraMode==='pct'?round2((p.cost||0)*(p.extra||0)/100):(p.ex
 let extraMode='valor';
 function setExtraMode(m){extraMode=m==='pct'?'pct':'valor';document.querySelectorAll('#pExtraMode button').forEach(b=>b.classList.toggle('on',b.dataset.xm===extraMode));
   $('pExtraLbl').textContent='Outros custos por peça ('+(extraMode==='pct'?'% do custo':'R$')+')';$('pExtra').placeholder=extraMode==='pct'?'Ex.: 10':'Ex.: brinde, etiqueta';updatePriceCalc()}
+/* ---------- site (catálogo) ----------
+   Peça com "Mostrar no site" vai para a tabela pública "vitrine" na nuvem, só com nome, foto, preço,
+   promoção e situação (disponível / últimas peças / esgotado). Custo, clientes e pedidos nunca vão. */
+const CATALOG_URL='https://ahava-catalogo.pages.dev/';
+let promoMode='valor';
+function setPromoMode(m){promoMode=m==='pct'?'pct':'valor';document.querySelectorAll('#pPromoMode button').forEach(b=>b.classList.toggle('on',b.dataset.pm===promoMode));
+  $('pPromoLbl').textContent=promoMode==='pct'?'Desconto (%)':'Preço promocional (R$)';$('pPromo').placeholder=promoMode==='pct'?'Ex.: 10 · vazio = sem desconto':'Vazio = sem desconto';updateSiteBox()}
+// preço com desconto (ou null se não houver desconto válido)
+function promoPrice(p){const pr=Number(p.price)||0,v=Number(p.promo)||0;if(!v||!pr)return null;const r=p.promoMode==='pct'?round2(pr*(1-v/100)):round2(v);return r>0&&r<pr?r:null}
+const vitStatus=(qty,min)=>qty<=0?'esgotado':qty<=min?'ultimas':'disponivel';
+const VIT_TXT={disponivel:'Disponível',ultimas:'Últimas peças',esgotado:'Esgotado'};
+function siteStatus(p){
+  if(p.service)return 'disponivel';
+  if(p.variants?.length)return p.variants.some(v=>v.qty>p.min)?'disponivel':p.variants.some(v=>v.qty>0)?'ultimas':'esgotado';
+  return vitStatus(p.qty,p.min);
+}
+function updateSiteBox(){
+  const on=$('pSite').checked;$('pSiteMore').hidden=!on;if(!on)return;
+  const raw=$('pPromo').value,price=round2($('pPrice').value);
+  const f={price,promo:numOk(raw)?toNum(raw):0,promoMode},pp=promoPrice(f);
+  const svc=$('pService').checked,hasVar=!svc&&$('pHasVar').checked,min=Number($('pMin').value)||0;
+  const st=siteStatus({service:svc,min,qty:Math.floor(Number($('pQty').value))||0,variants:hasVar?readVariantRows():null});
+  let t=numOk(raw)&&!pp?'<span class="neg">O desconto precisa deixar o preço menor que '+money(price)+'.</span>':
+    'No site: '+(pp?`<s>${money(price)}</s> <b>${money(pp)}</b> (−${fmtPct(Math.round((1-pp/price)*100))})`:`<b>${money(price)}</b>`)+' · '+VIT_TXT[st];
+  if(!cloudOn())t+='<br>Para aparecer no site, entre na nuvem em ⚙ Configurações.';
+  $('pSiteInfo').innerHTML=t;
+}
 function unitCost(p){const pr=db.pricing;return (p.cost||0)+(p.pack||0)+extraVal(p)+(p.prepMin||0)/60*(pr.hourly||0)}
 // fração do preço que vai para imposto e taxa do cartão
 const feeRate=()=>((db.pricing.tax||0)+(db.pricing.card||0))/100;
@@ -1336,6 +1370,7 @@ function updatePriceCalc(){
   <div class="line total"><b>Preço sugerido</b><b>${sug?money(sug):'—'}</b></div>
   ${sug?`<button class="secondary" type="button" style="width:100%;margin-top:6px" onclick="$('pPrice').value=fmtIn(${sug});updatePriceCalc()">Usar ${money(sug)} como preço</button>`:'<div class="muted neg">Imposto + taxa + margem passam de 100%. Reduza a margem.</div>'}
   ${cur!=null?`<div class="muted" style="margin-top:8px">Com o preço atual (${money(f.price)}) a margem é <b class="${cur<0.2?'neg':''}">${fmtPct(cur*100)}</b> — lucro de ${money(f.price*(1-feeRate())-uc)} por peça.</div>`:''}`;
+  updateSiteBox();
 }
 
 /* ---------- estoque ---------- */
@@ -1353,7 +1388,7 @@ function renderProducts(){
     <button class="wide" onclick="openProduct()">+ Nova peça</button>
     ${best?`<div class="card"><div class="row between nowrap"><div><div class="muted">🏆 Maior margem</div><b>${esc(best.name)}</b></div><span class="pill ok">${fmtPct(productMargin(best)*100)}</span></div>
     ${worst&&worst!==best?`<div class="row between nowrap" style="margin-top:10px"><div><div class="muted">Menor margem</div><b>${esc(worst.name)}</b></div><span class="pill ${productMargin(worst)<0.2?'bad':'warn'}">${fmtPct(productMargin(worst)*100)}</span></div>`:''}</div>`:''}`;
-  $('productRows').innerHTML=list.length?list.map(p=>{const m=productMargin(p);return `<tr><td><div class="pcell">${thumb(p.id,'',true)}<div><b>${esc(p.name)}</b><br><span class="muted">${esc([p.sku,p.details].filter(Boolean).join(' · '))}</span>${p.variants?.length?`<div class="vchips">${p.variants.map(v=>`<span class="pill ${v.qty<=p.min?'low':''}">${esc(v.name)} ${v.qty}</span>`).join('')}</div>`:''}</div></div></td><td>${esc(p.category)}</td><td>${p.service?'<span class="pill">Serviço</span>':`<span class="pill ${isLow(p)?'low':''}">${p.qty}</span>`}</td><td>${money(p.cost)}</td><td>${money(p.price)}</td><td>${m==null?'—':`<span class="pill ${m<0.2?'bad':m<0.4?'warn':'ok'}">${fmtPct(m*100)}</span>`}</td><td><div class="actions"><button class="secondary" onclick="openProduct('${p.id}')">Editar</button><button class="danger" onclick="deleteProduct('${p.id}')">Excluir</button></div></td></tr>`}).join(''):'<tr><td colspan="7" class="empty">Cadastre sua primeira peça para começar.</td></tr>';
+  $('productRows').innerHTML=list.length?list.map(p=>{const m=productMargin(p);return `<tr><td><div class="pcell">${thumb(p.id,'',true)}<div><b>${esc(p.name)}</b>${p.site?` <span class="pill" title="Aparece no site">🌐${promoPrice(p)?' promo':''}</span>`:''}<br><span class="muted">${esc([p.sku,p.details].filter(Boolean).join(' · '))}</span>${p.variants?.length?`<div class="vchips">${p.variants.map(v=>`<span class="pill ${v.qty<=p.min?'low':''}">${esc(v.name)} ${v.qty}</span>`).join('')}</div>`:''}</div></div></td><td>${esc(p.category)}</td><td>${p.service?'<span class="pill">Serviço</span>':`<span class="pill ${isLow(p)?'low':''}">${p.qty}</span>`}</td><td>${money(p.cost)}</td><td>${money(p.price)}</td><td>${m==null?'—':`<span class="pill ${m<0.2?'bad':m<0.4?'warn':'ok'}">${fmtPct(m*100)}</span>`}</td><td><div class="actions"><button class="secondary" onclick="openProduct('${p.id}')">Editar</button><button class="danger" onclick="deleteProduct('${p.id}')">Excluir</button></div></td></tr>`}).join(''):'<tr><td colspan="7" class="empty">Cadastre sua primeira peça para começar.</td></tr>';
 }
 function openProduct(id){
   const p=id?db.products.find(x=>x.id===id):null,pr=db.pricing;
@@ -1363,6 +1398,7 @@ function openProduct(id){
   $('pPricingInfo').textContent=`Imposto ${fmtPct(pr.tax)} · taxa do cartão ${fmtPct(pr.card)} · sua hora ${money(pr.hourly)} — ajuste em ⚙ Configurações.`;
   $('pDetails').value=p?.details||'';$('pService').checked=!!p?.service;
   $('pVarRows').innerHTML='';(p?.variants||[]).forEach(addVarRow);$('pHasVar').checked=!!p?.variants?.length;
+  $('pSite').checked=!!p?.site;$('pPromo').value=p?.promo?(p.promoMode==='pct'?String(p.promo).replace('.',','):fmtIn(p.promo)):'';promoMode=p?.promoMode==='pct'?'pct':'valor';setPromoMode(promoMode);
   toggleService();
   $('pBuy').checked=!p;pendingPhoto=undefined;showPhotoEdit();updatePriceCalc();openModal('productModal');
 }
@@ -1409,12 +1445,16 @@ function saveProduct(){
   }
   const name=$('pName').value.trim(),cost=round2($('pCost').value),price=round2($('pPrice').value),qty=svc?0:hasVar?sum(variants,'qty'):Math.floor(Number($('pQty').value));
   if(!name||!numOk($('pCost').value)||!numOk($('pPrice').value)||!(qty>=0)){alert(svc?'Preencha nome, custo e preço corretamente.':'Preencha nome, quantidade, custo e preço corretamente.');return}
+  const promoRaw=$('pPromo').value.trim(),promo=promoRaw===''?0:toNum(promoRaw);
+  if(promoRaw!==''&&(isNaN(promo)||promo<=0||!promoPrice({price,promo,promoMode}))){alert(promoMode==='pct'?'Confira o desconto: use um número entre 0 e 100 (ou deixe vazio).':'Confira o preço promocional: ele precisa ser menor que o preço de venda (ou deixe vazio).');return}
   const old=db.products.find(x=>x.id===$('pId').value),f=readProductForm();
   // ...old mantém campos que este formulário não mostra
   const p={...(old||{}),id:old?.id||uid(),name,sku:$('pSku').value.trim(),category:$('pCategory').value,qty,cost,price,min:svc?0:Number($('pMin').value)||0,
     prepMin:f.prepMin,pack:round2(f.pack),extra:round2(f.extra),extraMode:f.extraMode,margin:isNaN(f.margin)?db.pricing.margin:f.margin,createdAt:old?old.createdAt:today()};
   const det=$('pDetails').value.trim();if(det)p.details=det;else delete p.details;
   if(svc)p.service=true;else delete p.service;
+  if($('pSite').checked)p.site=true;else delete p.site;
+  if(promo>0){p.promo=promoMode==='pct'?promo:round2(promo);p.promoMode=promoMode}else{delete p.promo;delete p.promoMode}
   if(variants)p.variants=variants;else delete p.variants;
   const added=qty-(old?.qty||0);
   if(!svc&&$('pBuy').checked&&added>0&&cost>0)db.expenses.unshift({id:uid(),desc:`Compra de estoque: ${name} (${added} un.)`,category:'Compra de estoque',value:round2(added*cost),date:today(),paid:true,paidAt:today()});
@@ -1765,9 +1805,48 @@ async function cloudPush(){
       body:JSON.stringify({user_id:cloud.uid,data:db,device:navigator.userAgent.slice(0,120)})});
     cloud.remoteAt=r&&r[0]?.updated_at||remoteAt;cloud.dirty=false;cloud.last=Date.now();cloudSave();
     await cloudPushPhotos();
+    await vitrinePush();
     cloudState='ok';
   }catch(e){cloudState=navigator.onLine?'erro':'offline';cloud.err=String(e.message||e);cloudSave()}
   cloudBusy=false;renderCloud();
+}
+// envia ao catálogo público só as peças marcadas "Mostrar no site"; erro aqui não atrapalha o backup
+let vitChecked=false;
+function vitRow(p){
+  const pp=promoPrice(p),pct=p.promoMode==='pct'&&pp?Number(p.promo):0,ph=photos[p.id];
+  return {user_id:cloud.uid,id:p.id,nome:p.name,categoria:p.category||null,detalhes:p.details||null,preco:round2(p.price),preco_promo:pp,status:siteStatus(p),
+    variacoes:(p.variants||[]).map(v=>({nome:v.name,status:vitStatus(v.qty,p.min),...(v.price!=null?{preco:v.price,...(pct?{preco_promo:round2(v.price*(1-pct/100))}:{})}:{})})),
+    foto:ph?`${CLOUD_URL}/storage/v1/object/public/vitrine/${cloud.uid}/${p.id}.jpg?v=${ph.length}`:null,criado_em:p.createdAt||null};
+}
+async function vitStorage(method,path,body,type){
+  const t=await cloudToken();
+  const res=await fetch(CLOUD_URL+'/storage/v1/object/'+path,{method,headers:{apikey:CLOUD_KEY,Authorization:'Bearer '+t,'x-upsert':'true',...(type?{'Content-Type':type}:{})},body});
+  if(!res.ok)throw new Error('foto do site: erro '+res.status);
+}
+async function vitrinePush(){
+  try{
+    const sent=cloud.vit||{},sentF=cloud.vitF||{},save=()=>{cloud.vit=sent;cloud.vitF=sentF;cloudSave()};
+    if(!vitChecked){const cur=await cloudApi('vitrine?select=id');(cur||[]).forEach(r=>{if(!(r.id in sent))sent[r.id]='?'});vitChecked=true}
+    const want=db.products.filter(p=>p.site&&p.name&&p.price>0);
+    for(const p of want){
+      const ph=photos[p.id],path=`vitrine/${cloud.uid}/${p.id}.jpg`;
+      if(ph&&sentF[p.id]!==ph.length){const b=await (await fetch(ph)).blob();await vitStorage('POST',path,b,b.type||'image/jpeg');sentF[p.id]=ph.length;save()}
+      if(!ph&&sentF[p.id]){await vitStorage('DELETE','vitrine',JSON.stringify({prefixes:[`${cloud.uid}/${p.id}.jpg`]}),'application/json');delete sentF[p.id];save()}
+    }
+    const rows=want.map(vitRow),changed=rows.filter(r=>sent[r.id]!==JSON.stringify(r));
+    for(let i=0;i<changed.length;i+=50){
+      const part=changed.slice(i,i+50);
+      await cloudApi('vitrine?on_conflict=user_id,id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(part)});
+      part.forEach(r=>sent[r.id]=JSON.stringify(r));save();
+    }
+    const keep=new Set(rows.map(r=>r.id));
+    for(const id of Object.keys(sent).filter(id=>!keep.has(id))){
+      await cloudApi('vitrine?id=eq.'+encodeURIComponent(id),{method:'DELETE'});delete sent[id];
+      if(sentF[id]){await vitStorage('DELETE','vitrine',JSON.stringify({prefixes:[`${cloud.uid}/${id}.jpg`]}),'application/json').catch(()=>{});delete sentF[id]}
+      save();
+    }
+    delete cloud.vitErr;cloudSave();
+  }catch(e){cloud.vitErr=String(e.message||e);cloudSave()}
 }
 async function cloudPushPhotos(){
   const sent=cloud.fotos||{},ids=Object.keys(photos),up=ids.filter(id=>sent[id]!==photos[id].length),gone=Object.keys(sent).filter(id=>!photos[id]);
@@ -1784,7 +1863,7 @@ async function cloudLink(){
   const cur=await cloudApi('dados?select=data,updated_at');
   const remote=cur&&cur[0];
   if(!remote){cloud.linked=true;cloudSave();return cloudPush()}
-  if(JSON.stringify(migrate(remote.data))===JSON.stringify(db)){cloud.linked=true;cloud.remoteAt=remote.updated_at;cloud.dirty=false;cloudSave();await cloudPushPhotos().catch(()=>{});cloudState='ok';return renderCloud()}
+  if(JSON.stringify(migrate(remote.data))===JSON.stringify(db)){cloud.linked=true;cloud.remoteAt=remote.updated_at;cloud.dirty=false;cloudSave();await cloudPushPhotos().catch(()=>{});await vitrinePush();cloudState='ok';return renderCloud()}
   if(!cloudHasData(db)){
     if(confirm('Encontramos seus dados na nuvem:\n'+cloudSummary(remote.data,remote.updated_at)+'\n\nTrazer para este aparelho?'))return cloudApply(remote);
     cloud.linked=true;cloud.remoteAt=remote.updated_at;cloudSave();return cloudPush();
@@ -1820,6 +1899,7 @@ async function cloudApply(remote){
     const sent={};
     for(const f of fs||[]){if(typeof f.data==='string'&&f.data.startsWith('data:image/')){await setPhoto(f.id,f.data).catch(()=>{});sent[f.id]=f.data.length}}
     cloud.fotos={...(cloud.fotos||{}),...sent};cloud.dirty=false;cloudSave();
+    await vitrinePush();
     cloudState='ok';renderAll();toast('Dados da nuvem trazidos ✓');
   }catch(e){cloudState='erro';renderCloud();alert('Não foi possível trazer os dados da nuvem. Seus dados deste aparelho não foram alterados.')}
 }
@@ -1897,7 +1977,9 @@ function renderCloud(){
     cloudState==='offline'||(!navigator.onLine&&cloud.dirty)?'📴 Sem internet: as alterações serão enviadas quando a conexão voltar.':
     cloudState==='erro'?'⚠️ Não foi possível enviar agora. O app tenta de novo sozinho.':
     cloud.dirty?'⏳ Alterações aguardando envio…':t?'✅ Tudo salvo na nuvem · '+t:'✅ Conectado';
+  const nSite=db.products.filter(p=>p.site).length;
   box.innerHTML=`<p class="muted">Conectada como <b>${esc(cloud.email||'')}</b></p><p style="margin:6px 0 12px">${st}</p>
+    <p class="muted" style="margin:0 0 12px">🌐 Catálogo online: <a href="${CATALOG_URL}" target="_blank" rel="noopener">${CATALOG_URL.replace(/^https:\/\/|\/$/g,'')}</a> · ${nSite} peça${nSite===1?'':'s'} no site${cloud.vitErr?'<br><span style="color:var(--red)">⚠️ O site não foi atualizado agora. O app tenta de novo sozinho.</span>':''}</p>
     <div class="row">${cloudState==='escolher'?`<button onclick="cloudCompare('outro')">Escolher versão</button>`:`<button onclick="cloudPush()" ${demo?'disabled':''}>Salvar agora</button>`}<button class="secondary" onclick="cloudLogout()">Sair da conta</button></div>
     ${undo&&!demo?`<p style="margin:10px 0 0;text-align:center"><a href="#" onclick="event.preventDefault();cloudUndo()" style="color:var(--muted);font-size:13px">Desfazer: voltar aos dados que estavam neste aparelho antes de trazer da nuvem</a></p>`:''}`;
 }
@@ -1927,7 +2009,7 @@ function moveInfo(){
 }
 
 /* ---------- atualização do app ---------- */
-const APP_VERSION='2026.12.14-5';
+const APP_VERSION='2026.12.16-1';
 $('appVersion').textContent=APP_VERSION;
 // Busca a versão nova no servidor, limpa o cache do app e recarrega (os dados ficam no localStorage, não são afetados)
 async function updateApp(){
